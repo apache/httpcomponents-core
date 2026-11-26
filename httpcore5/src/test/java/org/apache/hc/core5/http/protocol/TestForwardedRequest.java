@@ -36,6 +36,7 @@ import java.net.InetSocketAddress;
 import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.EndpointDetails;
 import org.apache.hc.core5.http.HttpException;
+import org.apache.hc.core5.http.HttpHeaders;
 import org.apache.hc.core5.http.HttpRequest;
 import org.apache.hc.core5.http.HttpRequestInterceptor;
 import org.apache.hc.core5.http.HttpVersion;
@@ -172,6 +173,24 @@ class TestForwardedRequest {
         final String expectedValue = forwaredHeaderValue + ", " + "host=\"" + host + "\";port=" + port + ";proto=" + version.getProtocol();
 
         Assertions.assertThat(request.getFirstHeader(FORWARDED_HEADER_NAME).getValue()).isEqualTo(expectedValue);
+    }
+
+    @Test
+    void testHostFromHostHeaderIsEmittedAsQuotedString() throws Exception {
+        final HttpRequestInterceptor processor = new ForwardedRequest();
+
+        final HttpRequest request = new BasicHttpRequest("GET", "/");
+        request.setVersion(HttpVersion.HTTP_1_1);
+        request.setHeader(HttpHeaders.HOST, "somehost\",for=127.0.0.1;host=\"otherhost");
+
+        final HttpCoreContext context = HttpCoreContext.create();
+        context.setEndpointDetails(null);
+
+        RequestValidateHost.INSTANCE.process(request, null, context);
+        processor.process(request, new BasicEntityDetails(1, ContentType.APPLICATION_JSON), context);
+
+        Assertions.assertThat(request.getFirstHeader(FORWARDED_HEADER_NAME).getValue())
+                .isEqualTo("host=\"somehost\\\",for=127.0.0.1;host=\\\"otherhost\";proto=HTTP");
     }
 
     @Test
