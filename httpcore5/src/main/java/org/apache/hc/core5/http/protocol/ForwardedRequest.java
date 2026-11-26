@@ -144,7 +144,8 @@ public class ForwardedRequest implements HttpRequestInterceptor {
                 final InetSocketAddress inetAddress = (InetSocketAddress) remoteAddress;
                 final String byValue = inetAddress.getHostString() + ":" + inetAddress.getPort();
                 if (inetAddress.getAddress() instanceof Inet6Address) {
-                    valueBuilder.append("by=\"").append(byValue).append("\"");
+                    valueBuilder.append("by=");
+                    appendAsQuotedString(valueBuilder, byValue);
                 } else {
                     valueBuilder.append("by=").append(byValue);
                 }
@@ -155,7 +156,8 @@ public class ForwardedRequest implements HttpRequestInterceptor {
                 final InetSocketAddress inetAddress = (InetSocketAddress) localAddress;
                 final String forValue = inetAddress.getHostString() + ":" + inetAddress.getPort();
                 if (inetAddress.getAddress() instanceof Inet6Address) {
-                    valueBuilder.append(";for=\"").append(forValue).append("\"");
+                    valueBuilder.append(";for=");
+                    appendAsQuotedString(valueBuilder, forValue);
                 } else {
                     valueBuilder.append(";for=").append(forValue);
                 }
@@ -166,7 +168,8 @@ public class ForwardedRequest implements HttpRequestInterceptor {
         if (valueBuilder.length() > 0 && !forwardedHeaderExists) {
             valueBuilder.append(";");
         }
-        valueBuilder.append("host=\"").append(authority.getHostName()).append("\"");
+        valueBuilder.append("host=");
+        appendAsQuotedString(valueBuilder, authority.getHostName());
 
         // Add the "port" parameter
         if (port != -1) {
@@ -181,6 +184,22 @@ public class ForwardedRequest implements HttpRequestInterceptor {
 
         final String value = valueBuilder.toString();
         request.setHeader(FORWARDED_HEADER_NAME, value);
+    }
+
+    /**
+     * Appends the given value as a {@code quoted-string} as defined by RFC 9110, section 5.6.4,
+     * escaping {@code DQUOTE} and {@code "\\"} with a {@code quoted-pair}.
+     */
+    private static void appendAsQuotedString(final StringBuilder buf, final String value) {
+        buf.append('"');
+        for (int i = 0; i < value.length(); i++) {
+            final char ch = value.charAt(i);
+            if (ch == '"' || ch == '\\') {
+                buf.append('\\');
+            }
+            buf.append(ch);
+        }
+        buf.append('"');
     }
 
 }
