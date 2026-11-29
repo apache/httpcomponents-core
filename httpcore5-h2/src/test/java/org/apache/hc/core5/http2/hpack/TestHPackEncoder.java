@@ -26,9 +26,16 @@
  */
 package org.apache.hc.core5.http2.hpack;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CharsetEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
+import org.apache.hc.core5.http.Header;
+import org.apache.hc.core5.http.message.BasicHeader;
 import org.apache.hc.core5.util.ByteArrayBuffer;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -123,6 +130,80 @@ class TestHPackEncoder {
 
         final byte[] second = Arrays.copyOf(dst2.array(), dst2.length());
         Assertions.assertThat(second[0] & 0xe0).isNotEqualTo(0x20);
+    }
+
+    @Test
+    void testHeaderValueAboveLatin1RangeIsSubstitutedNotLeakedOntoWireHuffman() throws Exception {
+        // No charsetEncoder is the default. U+010A used to be narrowed to a bare LF; it must be
+        // replaced with '?', as HTTP/1.1 output does (TextUtils#castAsByte).
+        final HPackEncoder encoder = new HPackEncoder(4096, (CharsetEncoder) null);
+        final List<Header> headers = Collections.singletonList(
+                new BasicHeader("x-inject", "before" + (char) 0x010A + "after"));
+        final ByteArrayBuffer dst = new ByteArrayBuffer(128);
+
+        encoder.encodeHeaders(dst, headers, false, true);
+
+        final HPackDecoder decoder = new HPackDecoder(4096, (CharsetDecoder) null);
+        final List<Header> decoded = decoder.decodeHeaders(ByteBuffer.wrap(Arrays.copyOf(dst.array(), dst.length())));
+        Assertions.assertThat(decoded).extracting(Header::getValue).containsExactly("before?after");
+    }
+
+    @Test
+    void testHeaderValueAboveLatin1RangeIsSubstitutedNotLeakedOntoWireLiteral() throws Exception {
+        final HPackEncoder encoder = new HPackEncoder(4096, (CharsetEncoder) null);
+        final List<Header> headers = Collections.singletonList(
+                new BasicHeader("x-inject", "before" + (char) 0x010A + "after"));
+        final ByteArrayBuffer dst = new ByteArrayBuffer(128);
+
+        encoder.encodeHeaders(dst, headers, false, false);
+
+        final HPackDecoder decoder = new HPackDecoder(4096, (CharsetDecoder) null);
+        final List<Header> decoded = decoder.decodeHeaders(ByteBuffer.wrap(Arrays.copyOf(dst.array(), dst.length())));
+        Assertions.assertThat(decoded).extracting(Header::getValue).containsExactly("before?after");
+    }
+
+    @Test
+    void testHeaderNameAboveLatin1RangeIsSubstitutedNotLeakedOntoWire() throws Exception {
+        final HPackEncoder encoder = new HPackEncoder(4096, (CharsetEncoder) null);
+        final List<Header> headers = Collections.singletonList(
+                new BasicHeader("x-inject" + (char) 0x010A, "value"));
+        final ByteArrayBuffer dst = new ByteArrayBuffer(128);
+
+        encoder.encodeHeaders(dst, headers, false, true);
+
+        final HPackDecoder decoder = new HPackDecoder(4096, (CharsetDecoder) null);
+        final List<Header> decoded = decoder.decodeHeaders(ByteBuffer.wrap(Arrays.copyOf(dst.array(), dst.length())));
+        Assertions.assertThat(decoded).extracting(Header::getName).containsExactly("x-inject?");
+    }
+
+    @Test
+    void testPrintableLatin1ValuesAreStillAcceptedWithoutConfiguredCharset() throws Exception {
+        final HPackEncoder encoder = new HPackEncoder(4096, (CharsetEncoder) null);
+        final List<Header> headers = Collections.singletonList(
+                new BasicHeader("x-test", "caf" + (char) 0xE9)); // U+00E9, printable
+        final ByteArrayBuffer dst = new ByteArrayBuffer(128);
+
+        encoder.encodeHeaders(dst, headers, false, true);
+
+        final HPackDecoder decoder = new HPackDecoder(4096, (CharsetDecoder) null);
+        final List<Header> decoded = decoder.decodeHeaders(ByteBuffer.wrap(Arrays.copyOf(dst.array(), dst.length())));
+        Assertions.assertThat(decoded).extracting(Header::getValue).containsExactly("caf" + (char) 0xE9);
+    }
+
+    @Test
+    void testC1ControlCharactersAreAlsoSubstitutedWithoutConfiguredCharset() throws Exception {
+        // Deliberate, not just a side effect: filtering is by printability (TextUtils#isPrintable),
+        // not merely "> 0xFF", so the C1 range (0x80-0x9F) is replaced too, same as HTTP/1.1.
+        final HPackEncoder encoder = new HPackEncoder(4096, (CharsetEncoder) null);
+        final List<Header> headers = Collections.singletonList(
+                new BasicHeader("x-test", "a" + (char) 0x0080 + "b"));
+        final ByteArrayBuffer dst = new ByteArrayBuffer(128);
+
+        encoder.encodeHeaders(dst, headers, false, true);
+
+        final HPackDecoder decoder = new HPackDecoder(4096, (CharsetDecoder) null);
+        final List<Header> decoded = decoder.decodeHeaders(ByteBuffer.wrap(Arrays.copyOf(dst.array(), dst.length())));
+        Assertions.assertThat(decoded).extracting(Header::getValue).containsExactly("a?b");
     }
 
 }

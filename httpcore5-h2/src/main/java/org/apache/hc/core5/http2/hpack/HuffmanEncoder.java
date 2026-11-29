@@ -30,6 +30,7 @@ package org.apache.hc.core5.http2.hpack;
 import java.nio.ByteBuffer;
 
 import org.apache.hc.core5.util.ByteArrayBuffer;
+import org.apache.hc.core5.util.TextUtils;
 
 /**
  * This Huffman codec implementation has been derived from Twitter HPack project
@@ -78,7 +79,7 @@ final class HuffmanEncoder {
         int n = 0;
 
         for (int i = 0; i < len; i++) {
-            final int b = src.charAt(off + i) & 0xFF;
+            final int b = TextUtils.castAsByte(src.charAt(off + i)) & 0xFF;
             final int code = codes[b];
             final int nbits = lengths[b];
 
