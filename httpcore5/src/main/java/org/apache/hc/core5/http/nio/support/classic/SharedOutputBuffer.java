@@ -63,6 +63,7 @@ public final class SharedOutputBuffer extends AbstractSharedBuffer implements Co
             dataStreamChannel = channel;
             hasCapacity = true;
             setOutputMode();
+            ensureNotAborted();
             if (buffer().hasRemaining()) {
                 dataStreamChannel.write(buffer());
             }
