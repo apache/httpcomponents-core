@@ -82,8 +82,8 @@ class TestForwardedRequest {
         processor.process(request, new BasicEntityDetails(1, ContentType.APPLICATION_JSON), context);
 
         // Check the value of the Forwarded header
-        final String expectedValue = "by=" + remoteAddress.getAddress().getHostAddress() + ":" + remoteAddress.getPort() + ";" +
-                "for=" + localAddress.getAddress().getHostAddress() + ":" + localAddress.getPort() + ";" +
+        final String expectedValue = "by=\"" + remoteAddress.getAddress().getHostAddress() + ":" + remoteAddress.getPort() + "\";" +
+                "for=\"" + localAddress.getAddress().getHostAddress() + ":" + localAddress.getPort() + "\";" +
                 "host=\"" + host + "\";port=" + port + ";proto=" + version.getProtocol();
 
         Assertions.assertThat(request.getFirstHeader(FORWARDED_HEADER_NAME).getValue()).isEqualTo(expectedValue);
@@ -117,8 +117,8 @@ class TestForwardedRequest {
         processor.process(request, new BasicEntityDetails(1, ContentType.APPLICATION_JSON), context);
 
         // Check the value of the Forwarded header
-        final String expectedValue = "by=" + remoteAddress.getHostName() + ":" + remoteAddress.getPort() +
-                ";for=" + localAddress.getHostName() + ":" + localAddress.getPort() +
+        final String expectedValue = "by=\"" + remoteAddress.getHostName() + ":" + remoteAddress.getPort() + "\"" +
+                ";for=\"" + localAddress.getHostName() + ":" + localAddress.getPort() + "\"" +
                 ";host=\"" + host + "\";port=" + port + ";proto=" + version.getProtocol();
 
         Assertions.assertThat(request.getFirstHeader(FORWARDED_HEADER_NAME).getValue()).isEqualTo(expectedValue);

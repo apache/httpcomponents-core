@@ -28,7 +28,6 @@
 package org.apache.hc.core5.http.protocol;
 
 import java.io.IOException;
-import java.net.Inet6Address;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 
@@ -43,8 +42,11 @@ import org.apache.hc.core5.http.HttpRequestInterceptor;
 import org.apache.hc.core5.http.HttpVersion;
 import org.apache.hc.core5.http.ProtocolException;
 import org.apache.hc.core5.http.ProtocolVersion;
+import org.apache.hc.core5.http.message.BasicHeaderValueFormatter;
+import org.apache.hc.core5.http.message.BasicNameValuePair;
 import org.apache.hc.core5.net.URIAuthority;
 import org.apache.hc.core5.util.Args;
+import org.apache.hc.core5.util.CharArrayBuffer;
 
 /**
  * This request interceptor can be used by an HTTP proxy or an intermediary to add a Forwarded header
@@ -124,7 +126,7 @@ public class ForwardedRequest implements HttpRequestInterceptor {
         }
 
         final int port = authority.getPort();
-        final StringBuilder valueBuilder = new StringBuilder();
+        final CharArrayBuffer valueBuilder = new CharArrayBuffer(128);
 
         final Header forwardedHeader = request.getFirstHeader(FORWARDED_HEADER_NAME);
         final boolean forwardedHeaderExists = forwardedHeader != null;
@@ -143,24 +145,15 @@ public class ForwardedRequest implements HttpRequestInterceptor {
             if (remoteAddress instanceof InetSocketAddress) {
                 final InetSocketAddress inetAddress = (InetSocketAddress) remoteAddress;
                 final String byValue = inetAddress.getHostString() + ":" + inetAddress.getPort();
-                if (inetAddress.getAddress() instanceof Inet6Address) {
-                    valueBuilder.append("by=");
-                    appendAsQuotedString(valueBuilder, byValue);
-                } else {
-                    valueBuilder.append("by=").append(byValue);
-                }
+                BasicHeaderValueFormatter.INSTANCE.formatNameValuePair(valueBuilder, new BasicNameValuePair("by", byValue), false);
             }
             // Add the "for" parameter
             final SocketAddress localAddress = endpointDetails.getLocalAddress();
             if (localAddress instanceof InetSocketAddress) {
                 final InetSocketAddress inetAddress = (InetSocketAddress) localAddress;
                 final String forValue = inetAddress.getHostString() + ":" + inetAddress.getPort();
-                if (inetAddress.getAddress() instanceof Inet6Address) {
-                    valueBuilder.append(";for=");
-                    appendAsQuotedString(valueBuilder, forValue);
-                } else {
-                    valueBuilder.append(";for=").append(forValue);
-                }
+                valueBuilder.append(";");
+                BasicHeaderValueFormatter.INSTANCE.formatNameValuePair(valueBuilder, new BasicNameValuePair("for", forValue), false);
             }
 
         }
@@ -168,38 +161,23 @@ public class ForwardedRequest implements HttpRequestInterceptor {
         if (valueBuilder.length() > 0 && !forwardedHeaderExists) {
             valueBuilder.append(";");
         }
-        valueBuilder.append("host=");
-        appendAsQuotedString(valueBuilder, authority.getHostName());
+        BasicHeaderValueFormatter.INSTANCE.formatNameValuePair(valueBuilder, new BasicNameValuePair("host", authority.getHostName()), true);
 
         // Add the "port" parameter
         if (port != -1) {
-            valueBuilder.append(";port=").append(port);
+            valueBuilder.append(";port=");
+            valueBuilder.append(Integer.toString(port));
         }
 
         // Add the "proto" parameter
         final String protoValue = ver.getProtocol();
         if (protoValue != null) {
-            valueBuilder.append(";proto=").append(protoValue);
+            valueBuilder.append(";proto=");
+            valueBuilder.append(protoValue);
         }
 
         final String value = valueBuilder.toString();
         request.setHeader(FORWARDED_HEADER_NAME, value);
-    }
-
-    /**
-     * Appends the given value as a {@code quoted-string} as defined by RFC 9110, section 5.6.4,
-     * escaping {@code DQUOTE} and {@code "\\"} with a {@code quoted-pair}.
-     */
-    private static void appendAsQuotedString(final StringBuilder buf, final String value) {
-        buf.append('"');
-        for (int i = 0; i < value.length(); i++) {
-            final char ch = value.charAt(i);
-            if (ch == '"' || ch == '\\') {
-                buf.append('\\');
-            }
-            buf.append(ch);
-        }
-        buf.append('"');
     }
 
 }
