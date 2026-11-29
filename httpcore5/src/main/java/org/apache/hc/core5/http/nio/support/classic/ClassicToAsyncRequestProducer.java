@@ -98,8 +98,16 @@ public class ClassicToAsyncRequestProducer implements AsyncRequestProducer {
         return () -> {
             final HttpEntity requestEntity = request.getEntity();
             if (requestEntity != null) {
-                try (final InternalOutputStream outputStream = new InternalOutputStream(outputBuffer)) {
+                final InternalOutputStream outputStream = new InternalOutputStream(outputBuffer);
+                try {
                     requestEntity.writeTo(outputStream);
+                    outputStream.close();
+                } catch (final IOException | RuntimeException ex) {
+                    // writeTo failed partway: closing the stream here, as a bare
+                    // try-with-resources would, marks the message complete on the wire
+                    // even though it is not. Abort it instead.
+                    outputBuffer.abort();
+                    throw ex;
                 }
             }
         };
