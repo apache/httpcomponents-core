@@ -546,7 +546,14 @@ abstract class AbstractH2StreamMultiplexer implements Identifiable, HttpConnecti
             } else {
                 // RST_STREAM is not subject to flow control
                 for (final Iterator<H2Stream> it = streams.iterator(); it.hasNext(); ) {
-                    it.next().resetIfCancelled();
+                    final H2Stream stream = it.next();
+                    stream.resetIfCancelled();
+                    if (stream.isClosedPastLingerDeadline()) {
+                        streams.dropStreamId(stream.getId());
+                        stream.releaseResources();
+                        it.remove();
+                        requestSessionOutput();
+                    }
                 }
             }
             final int pendingOutputRequests = outputRequests.get();
@@ -1353,6 +1360,7 @@ abstract class AbstractH2StreamMultiplexer implements Identifiable, HttpConnecti
         }
         applyRemoteSettings(configBuilder.build());
     }
+
     private void produceOutput() throws HttpException, IOException {
         for (final Iterator<H2Stream> it = streams.iterator(); it.hasNext(); ) {
             final H2Stream stream = it.next();
