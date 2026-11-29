@@ -42,6 +42,7 @@ import org.apache.hc.core5.annotation.Internal;
 import org.apache.hc.core5.http.Header;
 import org.apache.hc.core5.util.Args;
 import org.apache.hc.core5.util.ByteArrayBuffer;
+import org.apache.hc.core5.util.TextUtils;
 
 /**
  * HPACK encoder.
@@ -178,7 +179,7 @@ public final class HPackEncoder {
                 dst.ensureCapacity(len + 8);
                 encodeInt(dst, 7, len, 0x0);
                 for (int i = 0; i < len; i++) {
-                    dst.append(charSequence.charAt(off + i));
+                    dst.append(TextUtils.castAsByte(charSequence.charAt(off + i)));
                 }
             }
             return len;
