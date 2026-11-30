@@ -1336,6 +1336,11 @@ class TestAbstractH2StreamMultiplexer {
         Assertions.assertThat(exceptionCaptor.getValue()).isInstanceOf(H2StreamTimeoutException.class);
         Mockito.verify(streamHandler, Mockito.never()).consumeData(
                 ArgumentMatchers.any(ByteBuffer.class), ArgumentMatchers.anyBoolean());
+
+        // The frame must still count against the connection window, even though the stream
+        // itself was reset: "hello" is 5 bytes.
+        Mockito.verify(h2StreamListener).onInputFlowControl(
+                ArgumentMatchers.any(), ArgumentMatchers.eq(0), ArgumentMatchers.eq(-5), ArgumentMatchers.anyInt());
     }
 
     @Test
@@ -1411,6 +1416,28 @@ class TestAbstractH2StreamMultiplexer {
         Assertions.assertThat(exceptionCaptor.getValue()).isInstanceOf(H2StreamTimeoutException.class);
         Mockito.verify(streamHandler, Mockito.never()).consumeHeader(
                 ArgumentMatchers.anyList(), ArgumentMatchers.anyBoolean());
+
+        // The fragment carried END_HEADERS: the connection must not be left thinking a header
+        // block is still open. An ordinary PING right after must not be treated as a protocol
+        // violation.
+        writableChannel.reset();
+        final RawFrame pingFrame = FRAME_FACTORY.createPing(ByteBuffer.wrap(new byte[8]));
+        outBuffer.write(pingFrame, writableChannel);
+        Assertions.assertThatCode(() -> mux.onInput(ByteBuffer.wrap(writableChannel.toByteArray())))
+                .as("a stray CONTINUATION-in-progress flag must not reject the next ordinary frame")
+                .doesNotThrowAnyException();
+
+        // The connection's HPACK decoder must also still be in sync: a fresh HEADERS block on a
+        // different stream must still decode correctly.
+        final ByteArrayBuffer nextHeaderBuf = new ByteArrayBuffer(200);
+        encoder.encodeHeaders(nextHeaderBuf, headers, h2Config.isCompressionEnabled());
+        writableChannel.reset();
+        final RawFrame nextHeaderFrame = FRAME_FACTORY.createHeaders(3,
+                ByteBuffer.wrap(nextHeaderBuf.array(), 0, nextHeaderBuf.length()), true, false);
+        outBuffer.write(nextHeaderFrame, writableChannel);
+        mux.onInput(ByteBuffer.wrap(writableChannel.toByteArray()));
+        Mockito.verify(streamHandler).consumeHeader(headersCaptor.capture(), ArgumentMatchers.eq(false));
+        Assertions.assertThat(headersCaptor.getValue()).isNotEmpty();
     }
 
     @SuppressWarnings("unchecked")
@@ -2854,6 +2881,89 @@ class TestAbstractH2StreamMultiplexer {
         Assertions.assertThat(h2Streams.getRemoteCount())
                 .as("a stream already refused while reserved must never be counted as opened, however late its response headers arrive")
                 .isZero();
+    }
+
+    @Test
+    void testPushPromiseOnExpiredStreamStillDecodesKeepingHPackInSync() throws Exception {
+        final H2Config h2Config = H2Config.custom()
+                .setPushEnabled(true)
+                .build();
+
+        final AbstractH2StreamMultiplexer mux = new H2StreamMultiplexerImpl(
+                protocolIOSession,
+                FRAME_FACTORY,
+                StreamIdGenerator.ODD,
+                httpProcessor,
+                CharCodingConfig.DEFAULT,
+                h2Config,
+                h2StreamListener,
+                () -> streamHandler);
+
+        // Existing client-initiated stream 1, already expired by the time its PUSH_PROMISE
+        // arrives.
+        final H2StreamChannel stream1 = mux.createChannel(1);
+        mux.createStream(stream1, streamHandler);
+
+        final Field streamsField = AbstractH2StreamMultiplexer.class.getDeclaredField("streams");
+        streamsField.setAccessible(true);
+        final H2Streams h2Streams = (H2Streams) streamsField.get(mux);
+        final H2Stream stream = h2Streams.lookupValid(1);
+        stream.setTimeout(Timeout.ofMilliseconds(50));
+        final Field lastActivityField = H2Stream.class.getDeclaredField("lastActivityNanos");
+        lastActivityField.setAccessible(true);
+        lastActivityField.set(stream, System.nanoTime() - TimeUnit.MILLISECONDS.toNanos(100));
+
+        // One shared encoder plays the peer: WITH_INDEXING is the default representation, so a
+        // header sent once is a candidate to be referenced by index alone the next time.
+        final HPackEncoder encoder = new HPackEncoder(
+                H2Config.INIT.getHeaderTableSize(),
+                CharCodingSupport.createEncoder(CharCodingConfig.DEFAULT));
+        final List<Header> promiseHeaders = Arrays.asList(
+                new BasicHeader(":method", "GET"),
+                new BasicHeader(":scheme", "https"),
+                new BasicHeader(":authority", "example.test"),
+                new BasicHeader(":path", "/pushed"),
+                new BasicHeader("x-shared", "tracked-value"));
+        final ByteArrayBuffer promiseHeaderBuf = new ByteArrayBuffer(256);
+        encoder.encodeHeaders(promiseHeaderBuf, promiseHeaders, h2Config.isCompressionEnabled());
+        final ByteBuffer pushPayload = ByteBuffer.allocate(4 + promiseHeaderBuf.length());
+        pushPayload.putInt(2);
+        pushPayload.put(promiseHeaderBuf.array(), 0, promiseHeaderBuf.length());
+        pushPayload.flip();
+        final RawFrame pushPromise = new RawFrame(
+                FrameType.PUSH_PROMISE.getValue(), FrameFlag.END_HEADERS.getValue(), 1, pushPayload);
+
+        // The parent stream is expired, but the promise's header block must still be decoded.
+        Assertions.assertThatCode(() -> mux.onInput(ByteBuffer.wrap(encodeFrame(pushPromise))))
+                .doesNotThrowAnyException();
+        Mockito.verify(streamHandler).failed(exceptionCaptor.capture());
+        Assertions.assertThat(exceptionCaptor.getValue()).isInstanceOf(H2StreamTimeoutException.class);
+
+        // A fresh request on a brand new, healthy stream repeats "x-shared", using the SAME
+        // encoder: if the dynamic table stayed in sync, the peer encodes it as an index alone,
+        // and decoding must still resolve it correctly.
+        final List<Header> nextHeaders = Arrays.asList(
+                new BasicHeader(":method", "GET"),
+                new BasicHeader(":scheme", "https"),
+                new BasicHeader(":authority", "example.test"),
+                new BasicHeader(":path", "/other"),
+                new BasicHeader("x-shared", "tracked-value"));
+        final ByteArrayBuffer nextHeaderBuf = new ByteArrayBuffer(256);
+        encoder.encodeHeaders(nextHeaderBuf, nextHeaders, h2Config.isCompressionEnabled());
+        final RawFrame nextHeadersFrame = FRAME_FACTORY.createHeaders(
+                3, ByteBuffer.wrap(nextHeaderBuf.array(), 0, nextHeaderBuf.length()), true, false);
+
+        // Stream 3: a second, otherwise ordinary client-initiated request already in flight.
+        final H2StreamChannel stream3 = mux.createChannel(3);
+        mux.createStream(stream3, streamHandler);
+
+        Assertions.assertThatCode(() -> mux.onInput(ByteBuffer.wrap(encodeFrame(nextHeadersFrame))))
+                .as("the connection's HPACK decoder must have decoded the dropped-stream promise to stay in sync with the peer's encoder table")
+                .doesNotThrowAnyException();
+        Mockito.verify(streamHandler).consumeHeader(headersCaptor.capture(), ArgumentMatchers.eq(false));
+        Assertions.assertThat(headersCaptor.getValue())
+                .usingElementComparator((a, b) -> a.getName().equals(b.getName()) && a.getValue().equals(b.getValue()) ? 0 : 1)
+                .contains(new BasicHeader("x-shared", "tracked-value"));
     }
 
     @Test
