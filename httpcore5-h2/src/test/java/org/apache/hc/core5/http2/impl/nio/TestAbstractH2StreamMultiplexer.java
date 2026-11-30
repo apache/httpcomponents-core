@@ -33,6 +33,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -2789,6 +2790,71 @@ class TestAbstractH2StreamMultiplexer {
                 ArgumentMatchers.anyBoolean());
     }
 
+    @Test
+    void testRefusedPushPromiseDoesNotLeakRemoteCountWhenResponseHeadersArriveLate() throws Exception {
+        final H2Config h2Config = H2Config.custom()
+                .setPushEnabled(true)
+                .build();
+
+        Mockito.doThrow(new H2StreamResetException(H2Error.REFUSED_STREAM, "Stream refused"))
+                .when(streamHandler).consumePromise(ArgumentMatchers.anyList());
+
+        final AbstractH2StreamMultiplexer mux = new H2StreamMultiplexerImpl(
+                protocolIOSession,
+                FRAME_FACTORY,
+                StreamIdGenerator.ODD,
+                httpProcessor,
+                CharCodingConfig.DEFAULT,
+                h2Config,
+                h2StreamListener,
+                () -> streamHandler);
+
+        final H2StreamChannel stream1 = mux.createChannel(1);
+        mux.createStream(stream1, streamHandler);
+
+        final HPackEncoder encoder = new HPackEncoder(
+                H2Config.INIT.getHeaderTableSize(),
+                CharCodingSupport.createEncoder(CharCodingConfig.DEFAULT));
+        final List<Header> promiseHeaders = Arrays.asList(
+                new BasicHeader(":method", "GET"),
+                new BasicHeader(":scheme", "https"),
+                new BasicHeader(":authority", "example.test"),
+                new BasicHeader(":path", "/pushed"));
+        final ByteArrayBuffer promiseHeaderBuf = new ByteArrayBuffer(256);
+        encoder.encodeHeaders(promiseHeaderBuf, promiseHeaders, h2Config.isCompressionEnabled());
+        final ByteBuffer pushPayload = ByteBuffer.allocate(4 + promiseHeaderBuf.length());
+        pushPayload.putInt(2);
+        pushPayload.put(promiseHeaderBuf.array(), 0, promiseHeaderBuf.length());
+        pushPayload.flip();
+        final RawFrame pushPromise = new RawFrame(
+                FrameType.PUSH_PROMISE.getValue(), FrameFlag.END_HEADERS.getValue(), 1, pushPayload);
+
+        // The push consumer refuses the promise (consumePromise throws above): stream 2 is
+        // locally reset while it is still reserved, exactly as it is when nothing is registered
+        // for the promised path.
+        mux.onInput(ByteBuffer.wrap(encodeFrame(pushPromise)));
+
+        final Field streamsField = AbstractH2StreamMultiplexer.class.getDeclaredField("streams");
+        streamsField.setAccessible(true);
+        final H2Streams h2Streams = (H2Streams) streamsField.get(mux);
+        Assertions.assertThat(h2Streams.getRemoteCount())
+                .as("refusing the promise must not count stream 2 as opened")
+                .isZero();
+
+        // The pushed response HEADERS arrive anyway, racing ahead of the RST_STREAM the refusal
+        // already queued -- an ordinary network race, not a protocol violation.
+        final ByteArrayBuffer responseHeaderBuf = new ByteArrayBuffer(64);
+        encoder.encodeHeaders(responseHeaderBuf, Collections.singletonList(new BasicHeader(":status", "200")),
+                h2Config.isCompressionEnabled());
+        final RawFrame responseHeaders = FRAME_FACTORY.createHeaders(
+                2, ByteBuffer.wrap(responseHeaderBuf.array(), 0, responseHeaderBuf.length()), true, true);
+
+        mux.onInput(ByteBuffer.wrap(encodeFrame(responseHeaders)));
+
+        Assertions.assertThat(h2Streams.getRemoteCount())
+                .as("a stream already refused while reserved must never be counted as opened, however late its response headers arrive")
+                .isZero();
+    }
 
     @Test
     void testMalformedSettingsAfterOverheadLimitReportsFrameSizeError() throws Exception {
