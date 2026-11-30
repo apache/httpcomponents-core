@@ -834,9 +834,8 @@ abstract class AbstractH2StreamMultiplexer implements Identifiable, HttpConnecti
                     throw new H2ConnectionException(H2Error.PROTOCOL_ERROR, "Illegal stream id: " + streamId);
                 }
                 final H2Stream stream = streams.lookupValid(streamId);
-                if (resetIfExpired(stream, nowNanos)) {
-                    break;
-                }
+                // The stream is reset, but the frame still counts against the connection window.
+                resetIfExpired(stream, nowNanos);
                 try {
                     consumeDataFrame(frame, stream);
                 } catch (final H2StreamResetException ex) {
@@ -913,9 +912,9 @@ abstract class AbstractH2StreamMultiplexer implements Identifiable, HttpConnecti
                 }
 
                 final H2Stream stream = streams.lookupValid(streamId);
-                if (resetIfExpired(stream, nowNanos)) {
-                    break;
-                }
+                // The stream is reset, but the header block must still be completed and decoded:
+                // the continuation state and the HPACK dynamic table are connection-scoped.
+                resetIfExpired(stream, nowNanos);
                 try {
                     consumeContinuationFrame(frame, stream);
                 } catch (final H2StreamResetException ex) {
@@ -1077,9 +1076,8 @@ abstract class AbstractH2StreamMultiplexer implements Identifiable, HttpConnecti
                 }
 
                 final H2Stream stream = streams.lookupValid(streamId);
-                if (resetIfExpired(stream, nowNanos)) {
-                    break;
-                }
+                // As with CONTINUATION, the header block must still be decoded.
+                resetIfExpired(stream, nowNanos);
                 if (stream.isRemoteClosed()) {
                     stream.localReset(new H2StreamResetException(H2Error.STREAM_CLOSED, "Stream closed"));
                     break;
