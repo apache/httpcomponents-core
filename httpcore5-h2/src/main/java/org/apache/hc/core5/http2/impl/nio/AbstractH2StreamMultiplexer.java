@@ -875,7 +875,10 @@ abstract class AbstractH2StreamMultiplexer implements Identifiable, HttpConnecti
                     }
                 } else if (stream.isLocalClosed() && stream.isRemoteClosed()) {
                     throw new H2ConnectionException(H2Error.STREAM_CLOSED, "Stream closed");
-                } else if (stream.isReserved()) {
+                } else if (stream.isReserved() && !stream.isLocalReset()) {
+                    // A stream refused or reset before activation remains flagged as reserved
+                    // and has already been released; activating it for HEADERS in flight would
+                    // count it as opened with no matching close.
                     stream.activate();
                     streams.resetIfExceedsMaxConcurrentLimit(stream, localConfig.getMaxConcurrentStreams());
                 }
