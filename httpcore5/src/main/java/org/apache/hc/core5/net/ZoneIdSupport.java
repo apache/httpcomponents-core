@@ -163,12 +163,21 @@ public final class ZoneIdSupport {
 
     /**
      * Appends a bracketed IPv6 literal to {@code buf} if {@code host} looks like IPv6.
-     * If a ZoneID is present (after '%'), it is written as {@code "%25"} followed by the
-     * RFC 6874-encoded ZoneID. Returns {@code true} iff it wrote the bracketed literal.
+     * Already bracketed literals are appended unchanged.
+     * Otherwise, if a ZoneID is present (after '%'), it is written as {@code "%25"} followed by the
+     * RFC 6874-encoded ZoneID.
+     *
+     * @param buf the buffer to append to.
+     * @param host the host to format, may be {@code null}.
+     * @return {@code true} if a bracketed IPv6 literal was appended; {@code false} otherwise.
      */
     public static boolean appendBracketedIPv6(final StringBuilder buf, final CharSequence host) {
         if (!looksLikeIPv6AddressPart(host)) {
             return false;
+        }
+        if (host.charAt(0) == '[' && host.charAt(host.length() - 1) == ']') {
+            buf.append(host);
+            return true;
         }
         // address part
         int zoneIdx = -1;

@@ -36,12 +36,43 @@ import java.net.URISyntaxException;
 
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Unit tests for {@link URIAuthority}.
- *
  */
 class TestURIAuthority {
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "[::]",
+        "[::1]",
+        "[2001:db8::1]",
+        "[2001:db8::]",
+        "[0:0:0:0:0:0:0:1]",
+        "[0000:0000:0000:0000:0000:0000:0000:0001]",
+        "[2001:DB8:ABCD:12:3456:789A:BCDE:F012]",
+        "[::ffff:192.0.2.1]",
+        "[fe80::1%25eth0]",
+        "[fe80::1%251]",
+        "[fe80::1%2525]",
+        "[fe80::1%25en1-._~x%20]",
+        "[fe80::1%25eth%2f0]",
+        "[fe80::1%25%C3%A9th0]"
+    })
+    void testBracketedIpv6HostToString(final String host) {
+        for (final String userInfo : new String[] {null, "", "user", "user:pa%40ss"}) {
+            for (final int port : new int[] {-1, 0, 80, 8080, 65535}) {
+                final URIAuthority authority = new URIAuthority(userInfo, host, port);
+                final String expected = (userInfo != null ? userInfo + "@" : "") + host
+                        + (port >= 0 ? ":" + port : "");
+                Assertions.assertThat(authority.toString())
+                        .as("host=%s, userInfo=%s, port=%s", host, userInfo, port)
+                        .isEqualTo(expected);
+            }
+        }
+    }
 
     @Test
     void testConstructor() {
@@ -201,4 +232,5 @@ class TestURIAuthority {
         Assertions.assertThat(new URIAuthority("::1", -1).toString()).isEqualTo("[::1]");
         Assertions.assertThat(new URIAuthority("user", "::1", -1).toString()).isEqualTo("user@[::1]");
     }
+
 }
