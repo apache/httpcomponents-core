@@ -403,6 +403,7 @@ public class HttpRequester implements ConnPoolControl<HttpHost>, ModalCloseable 
                             close();
                         } catch (final IOException | RuntimeException ex) {
                             abortConnection();
+                            throw ex;
                         }
                     }
 
