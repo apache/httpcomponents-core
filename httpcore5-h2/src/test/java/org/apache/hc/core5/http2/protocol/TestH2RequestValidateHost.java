@@ -106,6 +106,21 @@ class TestH2RequestValidateHost {
     }
 
     @Test
+    void testHttp2MultipleHostHeadersRejected() {
+        final HttpRequest request = new BasicHttpRequest("GET", "/");
+        request.setScheme("https");
+        request.setAuthority(new URIAuthority("example.com"));
+        request.addHeader(HttpHeaders.HOST, "example.com");
+        request.addHeader(HttpHeaders.HOST, "evil.com");
+
+        final HttpContext context = Mockito.mock(HttpContext.class);
+        Mockito.when(context.getProtocolVersion()).thenReturn(HttpVersion.HTTP_2);
+
+        Assertions.assertThatThrownBy(() ->
+                H2RequestValidateHost.INSTANCE.process(request, null, context)).isInstanceOf(ProtocolException.class);
+    }
+
+    @Test
     void testHttp2HostPortDiffersRejected() {
         final HttpRequest request = new BasicHttpRequest("GET", "/");
         request.setScheme("https");
