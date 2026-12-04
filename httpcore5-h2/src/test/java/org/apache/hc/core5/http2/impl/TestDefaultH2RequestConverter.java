@@ -613,6 +613,35 @@ class TestDefaultH2RequestConverter {
         Assertions.assertThat(ex.getMessage().contains("Multiple ':authority' request headers are illegal")).withFailMessage(ex::getMessage).isTrue();
     }
 
+    @Test
+    void testConvertFromFieldsMethodNotToken() {
+        final List<Header> headers = Arrays.asList(
+                new BasicHeader(":method", "GET /admin HTTP/1.1"),
+                new BasicHeader(":scheme", "https"),
+                new BasicHeader(":authority", "www.example.com"),
+                new BasicHeader(":path", "/public"));
+
+        final DefaultH2RequestConverter converter = new DefaultH2RequestConverter();
+        Assertions.assertThatThrownBy(() ->
+                        converter.convert(headers))
+                .isInstanceOf(ProtocolException.class)
+                .hasMessage("':method' pseudo-header field must be a token");
+    }
+
+    @Test
+    void testConvertFromFieldsSchemeInvalid() {
+        final List<Header> headers = Arrays.asList(
+                new BasicHeader(":method", "GET"),
+                new BasicHeader(":scheme", "https x"),
+                new BasicHeader(":authority", "www.example.com"),
+                new BasicHeader(":path", "/"));
+
+        final DefaultH2RequestConverter converter = new DefaultH2RequestConverter();
+        Assertions.assertThatThrownBy(() ->
+                        converter.convert(headers))
+                .isInstanceOf(ProtocolException.class)
+                .hasMessage("':scheme' pseudo-header field must be a valid URI scheme");
+    }
 
 }
 
