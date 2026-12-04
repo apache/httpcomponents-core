@@ -32,6 +32,8 @@ import org.apache.hc.core5.annotation.Internal;
 @Internal
 public class FieldValidationSupport {
 
+    private static final String TOKEN_DELIMITERS = "\"(),/:;<=>?@[\\]{}";
+
     public static boolean isWhitespace(final char ch) {
         return ch == 0x20 || ch == 0x09;
     }
@@ -87,6 +89,39 @@ public class FieldValidationSupport {
             }
         }
         return true;
+    }
+
+    public static boolean isTokenCharValid(final char ch) {
+        return ch > 0x20 && ch < 0x7f && TOKEN_DELIMITERS.indexOf(ch) < 0;
+    }
+
+    public static boolean isTokenValid(final CharSequence s) {
+        if (s.length() == 0) {
+            return false;
+        }
+        for (int i = 0; i < s.length(); i++) {
+            if (!isTokenCharValid(s.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static boolean isSchemeValid(final CharSequence s) {
+        if (s.length() == 0 || !isAlpha(s.charAt(0))) {
+            return false;
+        }
+        for (int i = 1; i < s.length(); i++) {
+            final char ch = s.charAt(i);
+            if (!isAlpha(ch) && !(ch >= '0' && ch <= '9') && ch != '+' && ch != '-' && ch != '.') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isAlpha(final char ch) {
+        return ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z';
     }
 
 }

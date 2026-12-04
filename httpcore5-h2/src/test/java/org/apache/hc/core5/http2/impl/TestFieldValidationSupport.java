@@ -95,5 +95,47 @@ class TestFieldValidationSupport {
         Assertions.assertThat(FieldValidationSupport.isValueValid("\rBlah")).isFalse();
     }
 
+    @Test
+    void testTokenCharValid() throws Exception {
+        Assertions.assertThat(FieldValidationSupport.isTokenCharValid('a')).isTrue();
+        Assertions.assertThat(FieldValidationSupport.isTokenCharValid('Z')).isTrue();
+        Assertions.assertThat(FieldValidationSupport.isTokenCharValid('0')).isTrue();
+        Assertions.assertThat(FieldValidationSupport.isTokenCharValid('-')).isTrue();
+        Assertions.assertThat(FieldValidationSupport.isTokenCharValid('!')).isTrue();
+        Assertions.assertThat(FieldValidationSupport.isTokenCharValid('~')).isTrue();
+        Assertions.assertThat(FieldValidationSupport.isTokenCharValid(' ')).isFalse();
+        Assertions.assertThat(FieldValidationSupport.isTokenCharValid('\t')).isFalse();
+        Assertions.assertThat(FieldValidationSupport.isTokenCharValid('/')).isFalse();
+        Assertions.assertThat(FieldValidationSupport.isTokenCharValid(':')).isFalse();
+        Assertions.assertThat(FieldValidationSupport.isTokenCharValid('"')).isFalse();
+        Assertions.assertThat(FieldValidationSupport.isTokenCharValid('(')).isFalse();
+        Assertions.assertThat(FieldValidationSupport.isTokenCharValid('@')).isFalse();
+        Assertions.assertThat(FieldValidationSupport.isTokenCharValid('\\')).isFalse();
+        Assertions.assertThat(FieldValidationSupport.isTokenCharValid((char) 0x7f)).isFalse();
+        Assertions.assertThat(FieldValidationSupport.isTokenCharValid('ä')).isFalse();
+    }
+
+    @Test
+    void testTokenValid() throws Exception {
+        Assertions.assertThat(FieldValidationSupport.isTokenValid("GET")).isTrue();
+        Assertions.assertThat(FieldValidationSupport.isTokenValid("M-SEARCH")).isTrue();
+        Assertions.assertThat(FieldValidationSupport.isTokenValid("")).isFalse();
+        Assertions.assertThat(FieldValidationSupport.isTokenValid("GET /admin HTTP/1.1")).isFalse();
+        Assertions.assertThat(FieldValidationSupport.isTokenValid("GET\t/admin")).isFalse();
+        Assertions.assertThat(FieldValidationSupport.isTokenValid("G\"E(T)")).isFalse();
+    }
+
+    @Test
+    void testSchemeValid() throws Exception {
+        Assertions.assertThat(FieldValidationSupport.isSchemeValid("http")).isTrue();
+        Assertions.assertThat(FieldValidationSupport.isSchemeValid("HTTPS")).isTrue();
+        Assertions.assertThat(FieldValidationSupport.isSchemeValid("svn+ssh")).isTrue();
+        Assertions.assertThat(FieldValidationSupport.isSchemeValid("x-1.0")).isTrue();
+        Assertions.assertThat(FieldValidationSupport.isSchemeValid("")).isFalse();
+        Assertions.assertThat(FieldValidationSupport.isSchemeValid("1http")).isFalse();
+        Assertions.assertThat(FieldValidationSupport.isSchemeValid("https x")).isFalse();
+        Assertions.assertThat(FieldValidationSupport.isSchemeValid("http://")).isFalse();
+    }
+
 }
 
