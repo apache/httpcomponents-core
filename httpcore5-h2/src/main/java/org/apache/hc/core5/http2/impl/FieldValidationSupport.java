@@ -27,10 +27,57 @@
 
 package org.apache.hc.core5.http2.impl;
 
+import java.util.BitSet;
+
 import org.apache.hc.core5.annotation.Internal;
 
 @Internal
 public class FieldValidationSupport {
+
+    private static final BitSet TOKEN_CHARS = new BitSet(128);
+    private static final BitSet SCHEME_CHARS = new BitSet(128);
+
+    static {
+        // tchar as per RFC 9110 section 5.6.2
+        for (int i = 'a'; i <= 'z'; i++) {
+            TOKEN_CHARS.set(i);
+        }
+        for (int i = 'A'; i <= 'Z'; i++) {
+            TOKEN_CHARS.set(i);
+        }
+        for (int i = '0'; i <= '9'; i++) {
+            TOKEN_CHARS.set(i);
+        }
+        TOKEN_CHARS.set('!');
+        TOKEN_CHARS.set('#');
+        TOKEN_CHARS.set('$');
+        TOKEN_CHARS.set('%');
+        TOKEN_CHARS.set('&');
+        TOKEN_CHARS.set('\'');
+        TOKEN_CHARS.set('*');
+        TOKEN_CHARS.set('+');
+        TOKEN_CHARS.set('-');
+        TOKEN_CHARS.set('.');
+        TOKEN_CHARS.set('^');
+        TOKEN_CHARS.set('_');
+        TOKEN_CHARS.set('`');
+        TOKEN_CHARS.set('|');
+        TOKEN_CHARS.set('~');
+
+        // scheme = ALPHA *( ALPHA / DIGIT / "+" / "-" / "." ) as per RFC 3986 section 3.1
+        for (int i = 'a'; i <= 'z'; i++) {
+            SCHEME_CHARS.set(i);
+        }
+        for (int i = 'A'; i <= 'Z'; i++) {
+            SCHEME_CHARS.set(i);
+        }
+        for (int i = '0'; i <= '9'; i++) {
+            SCHEME_CHARS.set(i);
+        }
+        SCHEME_CHARS.set('+');
+        SCHEME_CHARS.set('-');
+        SCHEME_CHARS.set('.');
+    }
 
     public static boolean isWhitespace(final char ch) {
         return ch == 0x20 || ch == 0x09;
@@ -87,6 +134,38 @@ public class FieldValidationSupport {
             }
         }
         return true;
+    }
+
+    public static boolean isTokenCharValid(final char ch) {
+        return TOKEN_CHARS.get(ch);
+    }
+
+    public static boolean isTokenValid(final CharSequence s) {
+        if (s.length() == 0) {
+            return false;
+        }
+        for (int i = 0; i < s.length(); i++) {
+            if (!isTokenCharValid(s.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static boolean isSchemeValid(final CharSequence s) {
+        if (s.length() == 0 || !isAlpha(s.charAt(0))) {
+            return false;
+        }
+        for (int i = 1; i < s.length(); i++) {
+            if (!SCHEME_CHARS.get(s.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isAlpha(final char ch) {
+        return ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z';
     }
 
 }
