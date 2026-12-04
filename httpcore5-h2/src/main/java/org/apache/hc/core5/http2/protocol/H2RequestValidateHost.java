@@ -78,7 +78,7 @@ public class H2RequestValidateHost extends RequestValidateHost {
         }
 
         final URIAuthority authority = request.getAuthority();
-        final Header hostHeader = request.getFirstHeader(HttpHeaders.HOST);
+        final Header hostHeader = request.getHeader(HttpHeaders.HOST);
         if (authority == null || hostHeader == null) {
             return;
         }
