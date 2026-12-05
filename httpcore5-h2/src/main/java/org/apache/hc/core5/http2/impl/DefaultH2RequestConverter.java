@@ -82,11 +82,17 @@ public final class DefaultH2RequestConverter implements H2MessageConverter<HttpR
                         if (method != null) {
                             throw new ProtocolException("Multiple '%s' request headers are illegal", name);
                         }
+                        if (!FieldValidationSupport.isTokenValid(value)) {
+                            throw new ProtocolException("':method' pseudo-header field must be a token");
+                        }
                         method = value;
                         break;
                     case H2PseudoRequestHeaders.SCHEME:
                         if (scheme != null) {
                             throw new ProtocolException("Multiple '%s' request headers are illegal", name);
+                        }
+                        if (!FieldValidationSupport.isSchemeValid(value)) {
+                            throw new ProtocolException("':scheme' pseudo-header field must be a valid URI scheme");
                         }
                         scheme = value;
                         break;
