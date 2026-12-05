@@ -70,7 +70,6 @@ import org.apache.hc.core5.http.protocol.HttpContext;
 import org.apache.hc.core5.reactor.ListenerEndpoint;
 import org.apache.hc.core5.testing.classic.RandomEntity;
 import org.assertj.core.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -167,7 +166,6 @@ abstract class ClassicToAsyncHttp1TransportTest extends ClassicToAsyncTransportT
         }
     }
 
-    @Disabled("Fails intermittently")
     @Test
     void test_failed_entity_write_does_not_report_request_body_as_complete() throws Exception {
         final AtomicInteger bytesReceived = new AtomicInteger();

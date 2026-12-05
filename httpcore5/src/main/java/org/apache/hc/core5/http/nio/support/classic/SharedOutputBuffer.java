@@ -214,4 +214,17 @@ public final class SharedOutputBuffer extends AbstractSharedBuffer implements Co
         }
     }
 
+    @Override
+    public void abort() {
+        lock.lock();
+        try {
+            super.abort();
+            if (dataStreamChannel != null) {
+                dataStreamChannel.requestOutput();
+            }
+        } finally {
+            lock.unlock();
+        }
+    }
+
 }
