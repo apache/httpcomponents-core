@@ -51,6 +51,8 @@ class H2ConfigTest {
                 .setMaxFrameSize(16384)
                 .setPushEnabled(true)
                 .setCompressionEnabled(true)
+                .setOriginFrameEnabled(false)
+                .setMaxOriginSetSize(42)
                 .build();
 
         Assertions.assertThat(h2Config.getHeaderTableSize()).isEqualTo(1);
@@ -58,6 +60,8 @@ class H2ConfigTest {
         Assertions.assertThat(h2Config.getMaxFrameSize()).isEqualTo(16384);
         Assertions.assertThat(h2Config.isPushEnabled()).isTrue();
         Assertions.assertThat(h2Config.isCompressionEnabled()).isTrue();
+        Assertions.assertThat(h2Config.isOriginFrameEnabled()).isFalse();
+        Assertions.assertThat(h2Config.getMaxOriginSetSize()).isEqualTo(42);
     }
 
     @Test
@@ -70,6 +74,8 @@ class H2ConfigTest {
                 .setPushEnabled(true)
                 .setCompressionEnabled(true)
                 .setMaxContinuations(5)
+                .setOriginFrameEnabled(false)
+                .setMaxOriginSetSize(42)
                 .build();
 
         final H2Config.Builder builder = H2Config.copy(h2Config);
@@ -82,6 +88,8 @@ class H2ConfigTest {
             softly.assertThat(h2Config2.getMaxFrameSize()).isEqualTo(h2Config.getMaxFrameSize());
             softly.assertThat(h2Config2.getMaxHeaderListSize()).isEqualTo(h2Config.getMaxHeaderListSize());
             softly.assertThat(h2Config2.getMaxContinuations()).isEqualTo(h2Config.getMaxContinuations());
+            softly.assertThat(h2Config2.isOriginFrameEnabled()).isEqualTo(h2Config.isOriginFrameEnabled());
+            softly.assertThat(h2Config2.getMaxOriginSetSize()).isEqualTo(h2Config.getMaxOriginSetSize());
         });
     }
 

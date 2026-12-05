@@ -99,4 +99,17 @@ class TestDefaultFrameFactory {
         Assertions.assertThat(new String(tmp, StandardCharsets.US_ASCII)).isEqualTo("Oopsie");
     }
 
+    @Test
+    void testOriginFrame() {
+        final FrameFactory frameFactory = new DefaultFrameFactory();
+        final ByteBuffer payload = ByteBuffer.wrap(new byte[] {0, 0});
+
+        final Frame<ByteBuffer> originFrame = frameFactory.createOrigin(payload);
+
+        Assertions.assertThat(originFrame.getType()).isEqualTo(FrameType.ORIGIN.value);
+        Assertions.assertThat(originFrame.getStreamId()).isEqualTo(0);
+        Assertions.assertThat(originFrame.getFlags()).isEqualTo(0);
+        Assertions.assertThat(originFrame.getPayload().remaining()).isEqualTo(2);
+    }
+
 }
