@@ -1,3 +1,79 @@
+Release 5.5.1
+-----------------
+
+This maintenance release fixes several defects found since the previous release including
+a defect in the HTTP/2 rapid reset defence logic.
+
+Change Log
+-------------------
+
+* HTTP/2: Validate request pseudo-header values.
+  Contributed by Naveed Khan <dxbnaveed.k at gmail.com>
+
+* SharedOutputBuffer: request output to flush the state when aborted.
+  Contributed by Oleg Kalnichevski <olegk at apache.org>
+
+* Issue #1549: HttpRequester: #execute fails to propagate exceptions thrown by request HttpEntity
+  when streaming out its content to the underlying HTTP connection.
+  Contributed by Oleg Kalnichevski <olegk at apache.org>
+
+* HTTP/2: Consume inbound frames received on expired H2 streams.
+  Contributed by Arturo Bernal <abernal at apache.org>
+
+* HTTP/2: Do not count a reserved stream already locally reset as opened.
+  Contributed by Arturo Bernal <abernal at apache.org>
+
+* HPACK encoder: filter characters before byte conversion when no charset encoder is configured.
+  Contributed by Arturo Bernal <abernal at apache.org>
+
+* HTTP/2: Purge closed HTTP/2 streams regardless of connection output window.
+  Contributed by Arturo Bernal <abernal at apache.org>
+
+* ZoneIdSupport: Fix double-bracketing of IPv6 literals (#1548).
+  Contributed by Gary Gregory <ggregory at apache.org>
+
+* ForwardedRequest: Escape quoted-string parameter values.
+  Contributed by Naveed Khan <dxbnaveed.k at gmail.com>
+
+* ClassicToAsyncRequestProducer: Prevent chunked requests from being reported complete after
+  a failed write.
+  Contributed by Arturo Bernal <abernal at apache.org>
+
+* HTTP/2: Discard DATA frames received on streams refused prior to activation.
+  Contributed by Arturo Bernal <abernal at apache.org>
+
+* HTTP/2: Charge server-triggered local stream resets against the rapid-reset limit.
+  Contributed by Arturo Bernal <abernal at apache.org>
+
+* ConscryptClientTlsStrategy: enable Endpoint Identification (hostname verification) by default.
+  Contributed by Oleg Kalnichevski <olegk at apache.org>
+
+* HTTP/2: validate content length in case of the message stream being terminated by trailers.
+  Contributed by Oleg Kalnichevski <olegk at apache.org>
+
+* EntityUtils: Read a declared-length entity into one array
+  Contributed by shinseongsu <tlstjdtn321 at naver.com>
+
+* HTTP/1.1: Reject messages that have whitespace between the start-line and the first header
+  field as invalid.
+  Contributed by Oleg Kalnichevski <olegk at apache.org>
+
+* Deadline: convert the overdue time in #format.
+  Contributed by Sharang Gupta <sharang at sharanggupta.dev>
+
+* URIBuilder: Report a custom query in #isQueryEmpty.
+  Contributed by Sharang Gupta <sharang at sharanggupta.dev>
+
+* RouteSegmentedConnPool: Fix state-matching defect.
+  Contributed by Arturo Bernal <abernal at apache.org>
+
+* Close connection after http/1.0 request with transfer-encoding (#751)
+  Contributed by Naveed Khan <dxbnaveed.k at gmail.com>
+
+* ContentType: Made parameter name matching case insensitive.
+  Contributed by Sharang Gupta <sharang at sharanggupta.dev>
+
+
 Release 5.5
 -----------------
 
