@@ -33,7 +33,10 @@ import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.channels.WritableByteChannel;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedList;
 import java.util.List;
+import java.util.Queue;
+import java.util.Random;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
@@ -72,14 +75,17 @@ import org.apache.hc.core5.http.message.BasicHttpResponse;
 import org.apache.hc.core5.http.message.BasicLineFormatter;
 import org.apache.hc.core5.http.message.LineFormatter;
 import org.apache.hc.core5.http.message.RequestLine;
+import org.apache.hc.core5.http.nio.AsyncEntityProducer;
 import org.apache.hc.core5.http.nio.AsyncRequestProducer;
 import org.apache.hc.core5.http.nio.AsyncResponseProducer;
 import org.apache.hc.core5.http.nio.AsyncServerExchangeHandler;
 import org.apache.hc.core5.http.nio.AsyncServerRequestHandler;
 import org.apache.hc.core5.http.nio.ContentEncoder;
+import org.apache.hc.core5.http.nio.DataStreamChannel;
 import org.apache.hc.core5.http.nio.HandlerFactory;
 import org.apache.hc.core5.http.nio.NHttpMessageParser;
 import org.apache.hc.core5.http.nio.NHttpMessageWriter;
+import org.apache.hc.core5.http.nio.RequestChannel;
 import org.apache.hc.core5.http.nio.SessionOutputBuffer;
 import org.apache.hc.core5.http.nio.entity.AsyncEntityProducers;
 import org.apache.hc.core5.http.nio.entity.BasicAsyncEntityProducer;
@@ -961,6 +967,84 @@ abstract class Http1IntegrationTest extends HttpIntegrationTest {
         final HttpResponse response = result.head();
         Assertions.assertThat(response).isNotNull();
         Assertions.assertThat(response.getCode()).isEqualTo(505);
+    }
+
+    @Test
+    void testDelayedRequestSubmission() throws Exception {
+        final HttpTestServer server = server();
+        final HttpTestClient client = client();
+
+        server.register("/hello", () -> new SingleLineResponseHandler("All is well"));
+        final InetSocketAddress serverEndpoint = server.start();
+
+        final HttpHost target = target(serverEndpoint);
+
+        client.start();
+
+        final Future<ClientSessionEndpoint> connectFuture = client.connect(target, TIMEOUT);
+        final ClientSessionEndpoint streamEndpoint = connectFuture.get();
+
+        final Queue<Future<Message<HttpResponse, String>>> queue = new LinkedList<>();
+        for (int i = 0; i < REQ_NUM; i++) {
+            final BasicHttpRequest request = BasicRequestBuilder.post()
+                    .setHttpHost(target)
+                    .setPath("/hello")
+                    .build();
+            final AsyncEntityProducer entityProducer = AsyncEntityProducers.create("Some important message");
+            queue.add(streamEndpoint.execute(
+                    new AsyncRequestProducer() {
+
+                        private final Random random = new Random(System.currentTimeMillis());
+
+                        @Override
+                        public void sendRequest(final RequestChannel channel, final HttpContext context) throws HttpException, IOException {
+                            executorResource.getExecutorService().execute(() -> {
+                                try {
+                                    Thread.sleep(random.nextInt(200));
+                                    channel.sendRequest(request, entityProducer, context);
+                                } catch (final Exception ignore) {
+                                    // ignore
+                                }
+                            });
+                        }
+
+                        @Override
+                        public boolean isRepeatable() {
+                            return entityProducer.isRepeatable();
+                        }
+
+                        @Override
+                        public int available() {
+                            return entityProducer.available();
+                        }
+
+                        @Override
+                        public void produce(final DataStreamChannel channel) throws IOException {
+                            entityProducer.produce(channel);
+                        }
+
+                        @Override
+                        public void failed(final Exception cause) {
+                            entityProducer.failed(cause);
+                        }
+
+                        @Override
+                        public void releaseResources() {
+                            entityProducer.releaseResources();
+                        }
+
+                    },
+                    new BasicResponseConsumer<>(new StringAsyncEntityConsumer()), null));
+        }
+        while (!queue.isEmpty()) {
+            final Future<Message<HttpResponse, String>> future = queue.remove();
+            final Message<HttpResponse, String> result = future.get(TIMEOUT.getDuration(), TIMEOUT.getTimeUnit());
+            Assertions.assertThat(result).isNotNull();
+            final HttpResponse response = result.head();
+            Assertions.assertThat(response).isNotNull();
+            Assertions.assertThat(response.getCode()).isEqualTo(200);
+            Assertions.assertThat(result.body()).isEqualTo("All is well");
+        }
     }
 
 }

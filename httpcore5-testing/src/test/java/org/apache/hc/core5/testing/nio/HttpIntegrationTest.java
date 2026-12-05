@@ -73,13 +73,11 @@ import org.apache.hc.core5.http.message.BasicHttpRequest;
 import org.apache.hc.core5.http.message.BasicHttpResponse;
 import org.apache.hc.core5.http.nio.AsyncEntityProducer;
 import org.apache.hc.core5.http.nio.AsyncRequestConsumer;
-import org.apache.hc.core5.http.nio.AsyncRequestProducer;
 import org.apache.hc.core5.http.nio.AsyncResponseProducer;
 import org.apache.hc.core5.http.nio.AsyncServerExchangeHandler;
 import org.apache.hc.core5.http.nio.AsyncServerRequestHandler;
 import org.apache.hc.core5.http.nio.CapacityChannel;
 import org.apache.hc.core5.http.nio.DataStreamChannel;
-import org.apache.hc.core5.http.nio.RequestChannel;
 import org.apache.hc.core5.http.nio.ResponseChannel;
 import org.apache.hc.core5.http.nio.entity.AsyncEntityProducers;
 import org.apache.hc.core5.http.nio.entity.DigestingEntityConsumer;
@@ -103,7 +101,6 @@ import org.apache.hc.core5.testing.extension.ExecutorResource;
 import org.apache.hc.core5.util.TextUtils;
 import org.apache.hc.core5.util.Timeout;
 import org.assertj.core.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
@@ -1384,84 +1381,6 @@ abstract class HttpIntegrationTest {
         Assertions.assertThat(response1).isNotNull();
         Assertions.assertThat(response1.getCode()).isEqualTo(HttpStatus.SC_BAD_REQUEST);
         Assertions.assertThat(entity1).isEqualTo("Boom!!!");
-    }
-
-    @Test @Disabled
-    void testDelayedRequestSubmission() throws Exception {
-        final HttpTestServer server = server();
-        final HttpTestClient client = client();
-
-        server.register("/hello", () -> new SingleLineResponseHandler("All is well"));
-        final InetSocketAddress serverEndpoint = server.start();
-
-        final HttpHost target = target(serverEndpoint);
-
-        client.start();
-
-        final Future<ClientSessionEndpoint> connectFuture = client.connect(target, TIMEOUT);
-        final ClientSessionEndpoint streamEndpoint = connectFuture.get();
-
-        final Queue<Future<Message<HttpResponse, String>>> queue = new LinkedList<>();
-        for (int i = 0; i < REQ_NUM; i++) {
-            final BasicHttpRequest request = BasicRequestBuilder.post()
-                    .setHttpHost(target)
-                    .setPath("/hello")
-                    .build();
-            final AsyncEntityProducer entityProducer = AsyncEntityProducers.create("Some important message");
-            queue.add(streamEndpoint.execute(
-                    new AsyncRequestProducer() {
-
-                        private final Random random = new Random(System.currentTimeMillis());
-
-                        @Override
-                        public void sendRequest(final RequestChannel channel, final HttpContext context) throws HttpException, IOException {
-                            executorResource.getExecutorService().execute(() -> {
-                                try {
-                                    Thread.sleep(random.nextInt(200));
-                                    channel.sendRequest(request, entityProducer, context);
-                                } catch (final Exception ignore) {
-                                    // ignore
-                                }
-                            });
-                        }
-
-                        @Override
-                        public boolean isRepeatable() {
-                            return entityProducer.isRepeatable();
-                        }
-
-                        @Override
-                        public int available() {
-                            return entityProducer.available();
-                        }
-
-                        @Override
-                        public void produce(final DataStreamChannel channel) throws IOException {
-                            entityProducer.produce(channel);
-                        }
-
-                        @Override
-                        public void failed(final Exception cause) {
-                            entityProducer.failed(cause);
-                        }
-
-                        @Override
-                        public void releaseResources() {
-                            entityProducer.releaseResources();
-                        }
-
-                    },
-                    new BasicResponseConsumer<>(new StringAsyncEntityConsumer()), null));
-        }
-        while (!queue.isEmpty()) {
-            final Future<Message<HttpResponse, String>> future = queue.remove();
-            final Message<HttpResponse, String> result = future.get(TIMEOUT.getDuration(), TIMEOUT.getTimeUnit());
-            Assertions.assertThat(result).isNotNull();
-            final HttpResponse response = result.head();
-            Assertions.assertThat(response).isNotNull();
-            Assertions.assertThat(response.getCode()).isEqualTo(200);
-            Assertions.assertThat(result.body()).isEqualTo("All is well");
-        }
     }
 
     @Test
