@@ -344,6 +344,66 @@ class TestDefaultH2RequestConverter {
     }
 
     @Test
+    void testConvertFromMessageAuthorityUserInfoRejected() {
+        final HttpRequest request = new BasicHttpRequest("GET", "http://user:secret@host/");
+
+        final DefaultH2RequestConverter converter = new DefaultH2RequestConverter();
+        Assertions.assertThatThrownBy(() ->
+                        converter.convert(request))
+                .isInstanceOf(ProtocolException.class)
+                .hasMessage("Request URI authority contains deprecated userinfo component");
+    }
+
+    @Test
+    void testConvertFromMessageAuthorityUserInfoNoPasswordRejected() {
+        final HttpRequest request = new BasicHttpRequest("GET", "http://user@host/");
+
+        final DefaultH2RequestConverter converter = new DefaultH2RequestConverter();
+        Assertions.assertThatThrownBy(() ->
+                        converter.convert(request))
+                .isInstanceOf(ProtocolException.class)
+                .hasMessage("Request URI authority contains deprecated userinfo component");
+    }
+
+    @Test
+    void testConvertFromMessageAuthorityUserInfoWithPortRejected() {
+        final HttpRequest request = new BasicHttpRequest("GET", new HttpHost("host"), "/");
+        request.setAuthority(new URIAuthority("user:secret", "host", 8080));
+
+        final DefaultH2RequestConverter converter = new DefaultH2RequestConverter();
+        Assertions.assertThatThrownBy(() ->
+                        converter.convert(request))
+                .isInstanceOf(ProtocolException.class)
+                .hasMessage("Request URI authority contains deprecated userinfo component");
+    }
+
+    @Test
+    void testConvertFromMessageConnectAuthorityUserInfoRejected() {
+        final HttpRequest request = new BasicHttpRequest("CONNECT", null, null);
+        request.setAuthority(new URIAuthority("user:secret", "host", 80));
+
+        final DefaultH2RequestConverter converter = new DefaultH2RequestConverter();
+        Assertions.assertThatThrownBy(() ->
+                        converter.convert(request))
+                .isInstanceOf(ProtocolException.class)
+                .hasMessage("Request URI authority contains deprecated userinfo component");
+    }
+
+    @Test
+    void testConvertFromMessageExtendedConnectAuthorityUserInfoRejected() {
+        final HttpRequest request = new BasicHttpRequest("CONNECT", new HttpHost("host"), "/chat");
+        request.setScheme("https");
+        request.setAuthority(new URIAuthority("user:secret", "host", 443));
+        request.addHeader(":protocol", "websocket");
+
+        final DefaultH2RequestConverter converter = new DefaultH2RequestConverter();
+        Assertions.assertThatThrownBy(() ->
+                        converter.convert(request))
+                .isInstanceOf(ProtocolException.class)
+                .hasMessage("Request URI authority contains deprecated userinfo component");
+    }
+
+    @Test
     void testConvertFromMessageMissingScheme() {
         final HttpRequest request = new BasicHttpRequest("GET", new HttpHost("host"), "/");
         request.addHeader("Custom123", "Value");

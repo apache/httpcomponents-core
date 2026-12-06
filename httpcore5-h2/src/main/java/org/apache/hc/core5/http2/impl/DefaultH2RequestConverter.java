@@ -192,6 +192,10 @@ public final class DefaultH2RequestConverter implements H2MessageConverter<HttpR
         if (protocol != null && !optionMethod) {
             throw new ProtocolException("Header name '%s' is invalid", H2PseudoRequestHeaders.PROTOCOL);
         }
+        final URIAuthority authority = message.getAuthority();
+        if (authority != null && authority.getUserInfo() != null) {
+            throw new ProtocolException("Request URI authority contains deprecated userinfo component");
+        }
         if (optionMethod) {
             if (message.getAuthority() == null) {
                 throw new ProtocolException("CONNECT request authority is not set");
