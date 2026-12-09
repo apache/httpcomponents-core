@@ -186,19 +186,27 @@ public class BasicLineParser implements LineParser {
     @Override
     public Header parseHeader(final CharArrayBuffer buffer) throws ParseException {
         Args.notNull(buffer, "Char array buffer");
-
-        final ParserCursor cursor = new ParserCursor(0, buffer.length());
-        this.tokenizer.skipWhiteSpace(buffer, cursor);
-        final String name = this.tokenizer.parseToken(buffer, cursor, COLON);
-        if (cursor.getPos() == cursor.getLowerBound() || cursor.getPos() == cursor.getUpperBound() ||
-                buffer.charAt(cursor.getPos()) != ':' ||
-                TextUtils.isEmpty(name) ||
-                Tokenizer.isWhitespace(buffer.charAt(cursor.getPos() - 1))) {
-            throw new ParseException("Invalid header",
-                    buffer, cursor.getLowerBound(), cursor.getUpperBound(), cursor.getPos());
+        char previous = 0;
+        for (int i = 0; i < buffer.length(); i++) {
+            final char ch = buffer.charAt(i);
+            if (ch == ':') {
+                if (i == 0 || Character.isWhitespace(previous)) {
+                    throw invalidHeader(buffer);
+                }
+                final String name = buffer.substringTrimmed(0, i);
+                if (TextUtils.isBlank(name)) {
+                    throw invalidHeader(buffer);
+                }
+                final String value = buffer.substringTrimmed(i + 1, buffer.length());
+                return new BasicHeader(name, value);
+            }
+            previous = ch;
         }
-        final String value = buffer.substringTrimmed(cursor.getPos() + 1, cursor.getUpperBound());
-        return new BasicHeader(name, value);
+        throw invalidHeader(buffer);
+    }
+
+    static ParseException invalidHeader(final CharArrayBuffer buffer) {
+        return new ParseException("Invalid header", buffer, 0, 0, buffer.length());
     }
 
 }

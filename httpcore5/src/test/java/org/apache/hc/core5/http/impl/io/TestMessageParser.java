@@ -114,25 +114,30 @@ class TestMessageParser {
     }
 
     @Test
-    void testParsingInvalidHeaders() {
+    void testParsingInvalidHeaderMissingColon() {
         final MockParser parser = new MockParser(Http1Config.DEFAULT, BasicLineParser.INSTANCE);
 
-        final String s1 = "first-message-line\r\n" +
+        final String s = "first-message-line\r\n" +
                 "    stuff\r\n" +
                 "header1: stuff\r\n" +
                 "\r\n";
-        final ByteArrayInputStream inputStream1 = new ByteArrayInputStream(s1.getBytes(StandardCharsets.US_ASCII));
-        final SessionInputBuffer inBuffer1 = new SessionInputBufferImpl(16, StandardCharsets.US_ASCII.newDecoder());
-        Assertions.assertThatThrownBy(() -> parser.parse(inBuffer1, inputStream1))
+        final ByteArrayInputStream inputStream = new ByteArrayInputStream(s.getBytes(StandardCharsets.US_ASCII));
+        final SessionInputBuffer inBuffer = new SessionInputBufferImpl(16, StandardCharsets.US_ASCII.newDecoder());
+        Assertions.assertThatThrownBy(() -> parser.parse(inBuffer, inputStream))
                 .isInstanceOf(ProtocolException.class);
+    }
 
-        final String s2 = "first-message-line\r\n" +
+    @Test
+    void testParsingInvalidHeaderEmptyName() {
+        final MockParser parser = new MockParser(Http1Config.DEFAULT, BasicLineParser.INSTANCE);
+
+        final String s = "first-message-line\r\n" +
                 "  :  stuff\r\n" +
                 "header1: stuff\r\n" +
                 "\r\n";
-        final ByteArrayInputStream inputStream2 = new ByteArrayInputStream(s2.getBytes(StandardCharsets.US_ASCII));
-        final SessionInputBuffer inBuffer2 = new SessionInputBufferImpl(16, StandardCharsets.US_ASCII.newDecoder());
-        Assertions.assertThatThrownBy(() -> parser.parse(inBuffer2, inputStream2))
+        final ByteArrayInputStream inputStream = new ByteArrayInputStream(s.getBytes(StandardCharsets.US_ASCII));
+        final SessionInputBuffer inBuffer = new SessionInputBufferImpl(16, StandardCharsets.US_ASCII.newDecoder());
+        Assertions.assertThatThrownBy(() -> parser.parse(inBuffer, inputStream))
                 .isInstanceOf(ProtocolException.class);
     }
 

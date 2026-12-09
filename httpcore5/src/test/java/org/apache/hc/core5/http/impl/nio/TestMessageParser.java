@@ -173,29 +173,34 @@ class TestMessageParser {
     }
 
     @Test
-    void testParsingInvalidHeaders() throws Exception {
+    void testParsingInvalidHeaderMissingColon() throws Exception {
         final MockParser parser = new MockParser(Http1Config.DEFAULT, BasicLineParser.INSTANCE);
 
-        final String s1 = "first-message-line\r\n" +
+        final String s = "first-message-line\r\n" +
                 "    stuff\r\n" +
                 "header1: stuff\r\n" +
                 "\r\n";
-        final SessionInputBuffer inbuf1 = new SessionInputBufferImpl(1024, 1024);
-        final ReadableByteChannel channel1 = newChannel(s1);
-        inbuf1.fill(channel1);
+        final SessionInputBuffer inbuf = new SessionInputBufferImpl(1024, 1024);
+        final ReadableByteChannel channel = newChannel(s);
+        inbuf.fill(channel);
 
-        Assertions.assertThatThrownBy(() -> parser.parse(inbuf1, true))
+        Assertions.assertThatThrownBy(() -> parser.parse(inbuf, true))
                 .isInstanceOf(ProtocolException.class);
+    }
 
-        final String s2 = "first-message-line\r\n" +
+    @Test
+    void testParsingInvalidHeaderEmptyName() throws Exception {
+        final MockParser parser = new MockParser(Http1Config.DEFAULT, BasicLineParser.INSTANCE);
+
+        final String s = "first-message-line\r\n" +
                 "  :  stuff\r\n" +
                 "header1: stuff\r\n" +
                 "\r\n";
-        final SessionInputBuffer inbuf2 = new SessionInputBufferImpl(1024, 1024);
-        final ReadableByteChannel channel2 = newChannel(s2);
-        inbuf2.fill(channel2);
+        final SessionInputBuffer inbuf = new SessionInputBufferImpl(1024, 1024);
+        final ReadableByteChannel channel = newChannel(s);
+        inbuf.fill(channel);
 
-        Assertions.assertThatThrownBy(() -> parser.parse(inbuf2, true))
+        Assertions.assertThatThrownBy(() -> parser.parse(inbuf, true))
                 .isInstanceOf(ProtocolException.class);
     }
 
