@@ -187,6 +187,18 @@ public class BasicLineParser implements LineParser {
     public Header parseHeader(final CharArrayBuffer buffer) throws ParseException {
         Args.notNull(buffer, "Char array buffer");
 
+        // Ordinary alphanumeric and hyphenated field names can be sliced directly.
+        for (int i = 0; i < buffer.length(); i++) {
+            final char ch = buffer.charAt(i);
+            if (ch == ':' && i > 0) {
+                return new BasicHeader(buffer.substring(0, i), buffer.substringTrimmed(i + 1, buffer.length()));
+            }
+            if (!(ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z'
+                    || ch >= '0' && ch <= '9' || ch == '-')) {
+                break;
+            }
+        }
+
         final ParserCursor cursor = new ParserCursor(0, buffer.length());
         this.tokenizer.skipWhiteSpace(buffer, cursor);
         final String name = this.tokenizer.parseToken(buffer, cursor, COLON);
