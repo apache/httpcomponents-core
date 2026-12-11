@@ -343,6 +343,22 @@ class TestChunkDecoder {
     }
 
     @Test
+    void testFooterStartingWithWhitespace() {
+        final String s = "10;key=\"value\"\r\n1234567890123456\r\n" +
+                "5\r\n12345\r\n5\r\n12345\r\n0\r\n  Footer1: abcde\r\n\r\n";
+        final ReadableByteChannel channel = new ReadableByteChannelMock(
+                new String[] {s}, StandardCharsets.US_ASCII);
+
+        final SessionInputBuffer inbuf = new SessionInputBufferImpl(1024, 256, 0, StandardCharsets.US_ASCII);
+        final BasicHttpTransportMetrics metrics = new BasicHttpTransportMetrics();
+        final ChunkDecoder decoder = new ChunkDecoder(channel, inbuf, metrics);
+
+        final ByteBuffer dst = ByteBuffer.allocate(1024);
+        Assertions.assertThatThrownBy(() ->
+                decoder.read(dst)).isInstanceOf(MalformedChunkCodingException.class);
+    }
+
+    @Test
     void testMalformedFooters() {
         final String s = "10;key=\"value\"\r\n1234567890123456\r\n" +
                 "5\r\n12345\r\n5\r\n12345\r\n0\r\nFooter1 abcde\r\n\r\n";
