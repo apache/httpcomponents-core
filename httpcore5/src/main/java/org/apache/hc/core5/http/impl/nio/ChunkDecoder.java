@@ -147,7 +147,11 @@ public class ChunkDecoder extends AbstractContentDecoder {
     private void parseHeader() throws IOException {
         final CharArrayBuffer current = this.lineBuf;
         final int count = this.trailerBufs.size();
-        if ((this.lineBuf.charAt(0) == ' ' || this.lineBuf.charAt(0) == '\t') && count > 0) {
+        if (this.lineBuf.charAt(0) == ' ' || this.lineBuf.charAt(0) == '\t') {
+            if (count == 0) {
+                throw new MalformedChunkCodingException(
+                        "Invalid trailing header: Header line starts with whitespace");
+            }
             // Handle folded header line
             final CharArrayBuffer previous = this.trailerBufs.get(count - 1);
             int i = 0;
