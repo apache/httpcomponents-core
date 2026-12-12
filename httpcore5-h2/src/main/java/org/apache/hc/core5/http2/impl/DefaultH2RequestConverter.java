@@ -34,6 +34,7 @@ import java.util.List;
 
 import org.apache.hc.core5.http.Header;
 import org.apache.hc.core5.http.HttpException;
+import org.apache.hc.core5.http.HttpHeaders;
 import org.apache.hc.core5.http.HttpRequest;
 import org.apache.hc.core5.http.HttpVersion;
 import org.apache.hc.core5.http.Method;
@@ -63,6 +64,8 @@ public final class DefaultH2RequestConverter implements H2MessageConverter<HttpR
         String path = null;
         String protocol = null;
         final List<Header> messageHeaders = new ArrayList<>();
+
+        int cookieCount = 0;
 
         for (int i = 0; i < headers.size(); i++) {
             final Header header = headers.get(i);
@@ -121,6 +124,9 @@ public final class DefaultH2RequestConverter implements H2MessageConverter<HttpR
                 if (!FieldValidationSupport.isNameLowerCaseValid(name)) {
                     throw new ProtocolException("Header name '%s' is invalid", name);
                 }
+                if (name.equalsIgnoreCase(HttpHeaders.COOKIE)) {
+                    cookieCount++;
+                }
                 messageHeaders.add(header);
             }
             if (!FieldValidationSupport.isValueValid(value)) {
@@ -178,6 +184,20 @@ public final class DefaultH2RequestConverter implements H2MessageConverter<HttpR
         for (int i = 0; i < messageHeaders.size(); i++) {
             httpRequest.addHeader(messageHeaders.get(i));
         }
+
+        if (cookieCount > 1) {
+            final StringBuilder buf = new StringBuilder();
+            for (final Iterator<Header> it = httpRequest.headerIterator(HttpHeaders.COOKIE); it.hasNext(); ) {
+                if (buf.length() > 0) {
+                    buf.append("; ");
+                }
+                final Header cookie = it.next();
+                buf.append(cookie.getValue());
+                it.remove();
+            }
+            httpRequest.setHeader(TextUtils.toLowerCase(HttpHeaders.COOKIE), buf.toString());
+        }
+
         return httpRequest;
     }
 

@@ -32,6 +32,7 @@ import java.util.List;
 
 import org.apache.hc.core5.http.Header;
 import org.apache.hc.core5.http.HttpException;
+import org.apache.hc.core5.http.HttpHeaders;
 import org.apache.hc.core5.http.HttpHost;
 import org.apache.hc.core5.http.HttpRequest;
 import org.apache.hc.core5.http.ProtocolException;
@@ -703,5 +704,49 @@ class TestDefaultH2RequestConverter {
                 .hasMessage("':scheme' pseudo-header field must be a valid URI scheme");
     }
 
-}
+    @Test
+    void testConvertFromFieldsMultipleCookies() throws Exception {
+        final List<Header> headers = Arrays.asList(
+                new BasicHeader(":method", "GET"),
+                new BasicHeader(":scheme", "http"),
+                new BasicHeader(":authority", "www.example.com"),
+                new BasicHeader(":path", "/"),
+                new BasicHeader("cookie", "a=b"),
+                new BasicHeader("custom123", "value"),
+                new BasicHeader("cookie", "c=d"),
+                new BasicHeader("cookie", "e=f"));
 
+        final DefaultH2RequestConverter converter = new DefaultH2RequestConverter();
+        final HttpRequest request = converter.convert(headers);
+        Assertions.assertThat(request).isNotNull();
+        final Header[] allHeaders = request.getHeaders();
+        Assertions.assertThat(allHeaders.length).isEqualTo(2);
+        Assertions.assertThat(allHeaders[0].getName()).isEqualTo("custom123");
+        Assertions.assertThat(allHeaders[0].getValue()).isEqualTo("value");
+        Assertions.assertThat(allHeaders[1].getName()).isEqualTo("cookie");
+        Assertions.assertThat(allHeaders[1].getValue()).isEqualTo("a=b; c=d; e=f");
+        Assertions.assertThat(request.getHeader(HttpHeaders.COOKIE).getValue()).isEqualTo("a=b; c=d; e=f");
+    }
+
+    @Test
+    void testConvertFromFieldsSingleCookie() throws Exception {
+        final List<Header> headers = Arrays.asList(
+                new BasicHeader(":method", "GET"),
+                new BasicHeader(":scheme", "http"),
+                new BasicHeader(":authority", "www.example.com"),
+                new BasicHeader(":path", "/"),
+                new BasicHeader("cookie", "a=b"),
+                new BasicHeader("custom123", "value"));
+
+        final DefaultH2RequestConverter converter = new DefaultH2RequestConverter();
+        final HttpRequest request = converter.convert(headers);
+        Assertions.assertThat(request).isNotNull();
+        final Header[] allHeaders = request.getHeaders();
+        Assertions.assertThat(allHeaders.length).isEqualTo(2);
+        Assertions.assertThat(allHeaders[0].getName()).isEqualTo("cookie");
+        Assertions.assertThat(allHeaders[0].getValue()).isEqualTo("a=b");
+        Assertions.assertThat(allHeaders[1].getName()).isEqualTo("custom123");
+        Assertions.assertThat(allHeaders[1].getValue()).isEqualTo("value");
+    }
+
+}
