@@ -60,6 +60,30 @@ final class PoolTestSupport {
 
     static final DisposalCallback<DummyConn> DISPOSAL = DummyConn::close;
 
+    enum PoolType {
+
+        STRICT(PoolConcurrencyPolicy.STRICT, true),
+        LAX(PoolConcurrencyPolicy.LAX, false),
+        OFFLOCK(PoolConcurrencyPolicy.OFFLOCK, true);
+
+        private final PoolConcurrencyPolicy policy;
+        private final boolean hardTotalLimit;
+
+        PoolType(final PoolConcurrencyPolicy policy, final boolean hardTotalLimit) {
+            this.policy = policy;
+            this.hardTotalLimit = hardTotalLimit;
+        }
+
+        ManagedConnPool<String, DummyConn> createPool(final int defaultMaxPerRoute, final int maxTotal) {
+            return PoolTestSupport.createPool(policy, defaultMaxPerRoute, maxTotal, Clock.systemUTC());
+        }
+
+        boolean hasHardTotalLimit() {
+            return hardTotalLimit;
+        }
+
+    }
+
     static ManagedConnPool<String, DummyConn> createPool(
             final PoolConcurrencyPolicy policy,
             final int defaultMaxPerRoute,
