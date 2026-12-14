@@ -100,11 +100,17 @@ public final class DefaultH2RequestConverter implements H2MessageConverter<HttpR
                         if (path != null) {
                             throw new ProtocolException("Multiple '%s' request headers are illegal", name);
                         }
+                        if (!FieldValidationSupport.isUriValid(value)) {
+                            throw new ProtocolException("':path' pseudo-header field must consist of visible US-ASCII characters");
+                        }
                         path = value;
                         break;
                     case H2PseudoRequestHeaders.AUTHORITY:
                         if (authority != null) {
                             throw new ProtocolException("Multiple '%s' request headers are illegal", name);
+                        }
+                        if (!FieldValidationSupport.isUriValid(value)) {
+                            throw new ProtocolException("':authority' pseudo-header field must consist of visible US-ASCII characters");
                         }
                         authority = value;
                         break;

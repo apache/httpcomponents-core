@@ -136,6 +136,19 @@ public class FieldValidationSupport {
         return true;
     }
 
+    public static boolean isUriCharValid(final char ch) {
+        return ch > 0x20 && ch < 0x7f;
+    }
+
+    public static boolean isUriValid(final CharSequence s) {
+        for (int i = 0; i < s.length(); i++) {
+            if (!isUriCharValid(s.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public static boolean isTokenCharValid(final char ch) {
         return TOKEN_CHARS.get(ch);
     }

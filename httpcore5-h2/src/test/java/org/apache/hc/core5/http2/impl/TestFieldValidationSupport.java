@@ -137,5 +137,32 @@ class TestFieldValidationSupport {
         Assertions.assertThat(FieldValidationSupport.isSchemeValid("http://")).isFalse();
     }
 
+    @Test
+    void testUriCharValid() throws Exception {
+        Assertions.assertThat(FieldValidationSupport.isUriCharValid('/')).isTrue();
+        Assertions.assertThat(FieldValidationSupport.isUriCharValid('%')).isTrue();
+        Assertions.assertThat(FieldValidationSupport.isUriCharValid('?')).isTrue();
+        Assertions.assertThat(FieldValidationSupport.isUriCharValid('[')).isTrue();
+        Assertions.assertThat(FieldValidationSupport.isUriCharValid('~')).isTrue();
+        Assertions.assertThat(FieldValidationSupport.isUriCharValid(' ')).isFalse();
+        Assertions.assertThat(FieldValidationSupport.isUriCharValid('\t')).isFalse();
+        Assertions.assertThat(FieldValidationSupport.isUriCharValid((char) 0x0b)).isFalse();
+        Assertions.assertThat(FieldValidationSupport.isUriCharValid((char) 0x0c)).isFalse();
+        Assertions.assertThat(FieldValidationSupport.isUriCharValid((char) 0x7f)).isFalse();
+        Assertions.assertThat(FieldValidationSupport.isUriCharValid('ä')).isFalse();
+    }
+
+    @Test
+    void testUriValid() throws Exception {
+        Assertions.assertThat(FieldValidationSupport.isUriValid("/index.html?a=b&c=d")).isTrue();
+        Assertions.assertThat(FieldValidationSupport.isUriValid("*")).isTrue();
+        Assertions.assertThat(FieldValidationSupport.isUriValid("www.example.com:8443")).isTrue();
+        Assertions.assertThat(FieldValidationSupport.isUriValid("[::1]:8443")).isTrue();
+        Assertions.assertThat(FieldValidationSupport.isUriValid("/public HTTP/1.1")).isFalse();
+        Assertions.assertThat(FieldValidationSupport.isUriValid("/public\u000bHTTP/1.1")).isFalse();
+        Assertions.assertThat(FieldValidationSupport.isUriValid("/public\u000cHTTP/1.1")).isFalse();
+        Assertions.assertThat(FieldValidationSupport.isUriValid("www.example.com\u000bevil.example")).isFalse();
+    }
+
 }
 

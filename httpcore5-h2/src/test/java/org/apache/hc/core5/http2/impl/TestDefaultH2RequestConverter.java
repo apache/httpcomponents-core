@@ -703,5 +703,81 @@ class TestDefaultH2RequestConverter {
                 .hasMessage("':scheme' pseudo-header field must be a valid URI scheme");
     }
 
+    @Test
+    void testConvertFromFieldsPathWithSpace() {
+        final List<Header> headers = Arrays.asList(
+                new BasicHeader(":method", "GET"),
+                new BasicHeader(":scheme", "https"),
+                new BasicHeader(":authority", "www.example.com"),
+                new BasicHeader(":path", "/public HTTP/1.1"));
+
+        final DefaultH2RequestConverter converter = new DefaultH2RequestConverter();
+        Assertions.assertThatThrownBy(() ->
+                        converter.convert(headers))
+                .isInstanceOf(ProtocolException.class)
+                .hasMessage("':path' pseudo-header field must consist of visible US-ASCII characters");
+    }
+
+    @Test
+    void testConvertFromFieldsPathWithVerticalTab() {
+        final List<Header> headers = Arrays.asList(
+                new BasicHeader(":method", "GET"),
+                new BasicHeader(":scheme", "https"),
+                new BasicHeader(":authority", "www.example.com"),
+                new BasicHeader(":path", "/public\u000bHTTP/1.1"));
+
+        final DefaultH2RequestConverter converter = new DefaultH2RequestConverter();
+        Assertions.assertThatThrownBy(() ->
+                        converter.convert(headers))
+                .isInstanceOf(ProtocolException.class)
+                .hasMessage("':path' pseudo-header field must consist of visible US-ASCII characters");
+    }
+
+    @Test
+    void testConvertFromFieldsExtendedConnectPathWithFormFeed() {
+        final List<Header> headers = Arrays.asList(
+                new BasicHeader(":method", "CONNECT"),
+                new BasicHeader(":protocol", "websocket"),
+                new BasicHeader(":scheme", "https"),
+                new BasicHeader(":authority", "www.example.com"),
+                new BasicHeader(":path", "/chat\u000cHTTP/1.1"));
+
+        final DefaultH2RequestConverter converter = new DefaultH2RequestConverter();
+        Assertions.assertThatThrownBy(() ->
+                        converter.convert(headers))
+                .isInstanceOf(ProtocolException.class)
+                .hasMessage("':path' pseudo-header field must consist of visible US-ASCII characters");
+    }
+
+    @Test
+    void testConvertFromFieldsAuthorityWithSpace() {
+        final List<Header> headers = Arrays.asList(
+                new BasicHeader(":method", "GET"),
+                new BasicHeader(":scheme", "https"),
+                new BasicHeader(":authority", "www.example.com evil.example"),
+                new BasicHeader(":path", "/"));
+
+        final DefaultH2RequestConverter converter = new DefaultH2RequestConverter();
+        Assertions.assertThatThrownBy(() ->
+                        converter.convert(headers))
+                .isInstanceOf(ProtocolException.class)
+                .hasMessage("':authority' pseudo-header field must consist of visible US-ASCII characters");
+    }
+
+    @Test
+    void testConvertFromFieldsAuthorityWithVerticalTab() {
+        final List<Header> headers = Arrays.asList(
+                new BasicHeader(":method", "GET"),
+                new BasicHeader(":scheme", "https"),
+                new BasicHeader(":authority", "www.example.com\u000bevil.example"),
+                new BasicHeader(":path", "/"));
+
+        final DefaultH2RequestConverter converter = new DefaultH2RequestConverter();
+        Assertions.assertThatThrownBy(() ->
+                        converter.convert(headers))
+                .isInstanceOf(ProtocolException.class)
+                .hasMessage("':authority' pseudo-header field must consist of visible US-ASCII characters");
+    }
+
 }
 
