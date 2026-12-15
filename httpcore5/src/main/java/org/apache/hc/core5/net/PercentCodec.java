@@ -34,6 +34,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.BitSet;
 
 import org.apache.hc.core5.annotation.Internal;
+import org.apache.hc.core5.util.TextUtils;
 
 /**
  * Percent-encoding.
@@ -229,27 +230,25 @@ public class PercentCodec {
             if (c == '%' && cb.remaining() >= 2) {
                 final char uc = cb.get();
                 final char lc = cb.get();
-                final int u = Character.digit(uc, RADIX);
-                final int l = Character.digit(lc, RADIX);
-                if (u != -1 && l != -1) {
-                    bb.put((byte) ((u << 4) + l));
+                if (TextUtils.isHex(uc) && TextUtils.isHex(lc)) {
+                    bb.put((byte) ((Character.digit(uc, RADIX) << 4) + Character.digit(lc, RADIX)));
                 } else {
                     bb.put((byte) '%');
-                    bb.put((byte) uc);
-                    bb.put((byte) lc);
+                    bb.put(asByte(uc));
+                    bb.put(asByte(lc));
                 }
             } else if (plusAsBlank && c == '+') {
                 bb.put((byte) ' ');
             } else {
-                if (c > 0x7f) {
-                    bb.put((byte) '?');
-                } else {
-                    bb.put((byte) c);
-                }
+                bb.put(asByte(c));
             }
         }
         bb.flip();
         return (charset != null ? charset : StandardCharsets.UTF_8).decode(bb).toString();
+    }
+
+    private static byte asByte(final char c) {
+        return (byte) (c > 0x7f ? '?' : c);
     }
 
     public static String decode(final CharSequence content, final Charset charset) {

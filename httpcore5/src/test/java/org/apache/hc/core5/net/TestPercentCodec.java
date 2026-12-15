@@ -73,6 +73,23 @@ class TestPercentCodec {
         Assertions.assertThat(PercentCodec.decode("blah%21%20%wa", StandardCharsets.UTF_8)).isEqualTo("blah! %wa");
     }
 
+    @Test
+    void testDecodingNonAsciiHexDigits() {
+        // RFC 3986 section 2.1 limits pct-encoded to ASCII HEXDIG. Character#digit also maps
+        // full-width and non-Latin decimal digits, which would turn %<FULLWIDTH TWO><FULLWIDTH F>
+        // into a path separator.
+        Assertions.assertThat(PercentCodec.decode("..%\uFF12\uFF26..", StandardCharsets.UTF_8)).isEqualTo("..%??..");
+        Assertions.assertThat(PercentCodec.decode("..%\u0662F..", StandardCharsets.UTF_8)).isEqualTo("..%?F..");
+        Assertions.assertThat(PercentCodec.decode("..%2\uFF26..", StandardCharsets.UTF_8)).isEqualTo("..%2?..");
+    }
+
+    @Test
+    void testDecodingNonAsciiAfterPercentIsNotTruncated() {
+        // A non-hex character following '%' used to be narrowed to its low byte, so U+0100
+        // produced a NUL byte.
+        Assertions.assertThat(PercentCodec.decode("x%\u0100\u0100y", StandardCharsets.UTF_8)).isEqualTo("x%??y");
+    }
+
     @ParameterizedTest
     @MethodSource("params")
     void testRfc5987EncodingDecoding(final String input, final String expected) {

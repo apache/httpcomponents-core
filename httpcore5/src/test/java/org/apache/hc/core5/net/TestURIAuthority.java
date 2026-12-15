@@ -88,6 +88,18 @@ class TestURIAuthority {
     }
 
     @Test
+    void testNonAsciiDigitsInPort() {
+        // Character#isDigit accepts the whole Unicode decimal-digit set, so a port written with
+        // ARABIC-INDIC DIGIT SIX and FIVE used to be accumulated into port 17489.
+        Assertions.assertThatThrownBy(() ->
+                        URIAuthority.create("[::1]:\u0666\u0665"))
+                .isInstanceOf(URISyntaxException.class);
+        Assertions.assertThatThrownBy(() ->
+                        URIAuthority.create("somehost:\u0665"))
+                .isInstanceOf(URISyntaxException.class);
+    }
+
+    @Test
     void testHashCode() {
         final URIAuthority host1 = new URIAuthority("somehost", 8080);
         final URIAuthority host2 = new URIAuthority("somehost", 80);

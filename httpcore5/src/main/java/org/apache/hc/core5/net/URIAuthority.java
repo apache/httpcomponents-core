@@ -117,11 +117,11 @@ public final class URIAuthority implements NamedEndpoint, Serializable {
             int port = -1;
             if (pos < upper && s.charAt(pos) == ':') {
                 pos++;
-                if (pos >= upper || !Character.isDigit(s.charAt(pos))) {
+                if (pos >= upper || !URISupport.isDigit(s.charAt(pos))) {
                     throw URISupport.createException(s.toString(), cursor, "Invalid port");
                 }
                 long acc = 0;
-                while (pos < upper && Character.isDigit(s.charAt(pos))) {
+                while (pos < upper && URISupport.isDigit(s.charAt(pos))) {
                     acc = acc * 10 + (s.charAt(pos) - '0');
                     if (acc > 65535) {
                         throw URISupport.createException(s.toString(), cursor, "Port out of range");
