@@ -106,6 +106,11 @@ public final class Host implements NamedEndpoint, Serializable {
             if (!ipv6Brackets && portText.contains(":")) {
                 throw URISupport.createException(s, cursor, "Expected IPv6 address to be enclosed in brackets");
             }
+            for (int i = 0; i < portText.length(); i++) {
+                if (!URISupport.isDigit(portText.charAt(i))) {
+                    throw URISupport.createException(s, cursor, "Port is invalid");
+                }
+            }
             try {
                 port = Integer.parseInt(portText);
             } catch (final NumberFormatException ex) {

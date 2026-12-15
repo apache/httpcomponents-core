@@ -66,6 +66,14 @@ class TestURIBuilder {
         Assertions.assertThat(parsePath("")).isEqualTo(Collections.<String>emptyList());
     }
 
+    @Test
+    void testParseSegmentsNonAsciiHexDigits() {
+        // %<FULLWIDTH TWO><FULLWIDTH F> is not a valid pct-encoded octet and must not decode
+        // to a path separator inside a segment.
+        Assertions.assertThat(parsePath("/a/..%\uFF12\uFF26..%\uFF12\uFF26etc%\uFF12\uFF26passwd"))
+                .isEqualTo(Arrays.asList("a", "..%??..%??etc%??passwd"));
+    }
+
     static String formatPath(final String... pathSegments) {
         final StringBuilder buf = new StringBuilder();
         URIBuilder.formatPath(buf, Arrays.asList(pathSegments), false, null);

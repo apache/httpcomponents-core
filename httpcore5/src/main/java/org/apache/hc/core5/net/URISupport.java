@@ -52,6 +52,10 @@ final class URISupport {
     static final Tokenizer.Delimiter IPV6_HOST_DELIMITERS = Tokenizer.delimiters(']');
     static final Tokenizer.Delimiter PORT_DELIMITERS = Tokenizer.delimiters(PORT_SEPARATORS);
 
+    static boolean isDigit(final char ch) {
+        return ch >= '0' && ch <= '9';
+    }
+
     static URISyntaxException createException(
             final CharSequence input, final Tokenizer.Cursor cursor, final String reason) {
         return new URISyntaxException(

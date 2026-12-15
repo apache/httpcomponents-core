@@ -133,6 +133,21 @@ class TestHost {
     }
 
     @Test
+    void testNonAsciiDigitsInPort() {
+        // port = *DIGIT per RFC 3986 section 3.2.3; Integer#parseInt also accepts non-Latin
+        // decimal digits and a sign, so ARABIC-INDIC DIGIT FIVE used to resolve to port 5.
+        Assertions.assertThatThrownBy(() ->
+                        Host.create("somehost:\u0665"))
+                .isInstanceOf(URISyntaxException.class);
+        Assertions.assertThatThrownBy(() ->
+                        Host.create("somehost:+80"))
+                .isInstanceOf(URISyntaxException.class);
+        Assertions.assertThatThrownBy(() ->
+                        Host.create("somehost:-1"))
+                .isInstanceOf(URISyntaxException.class);
+    }
+
+    @Test
     void testIpv6HostAndPort() throws Exception {
         final Host host = Host.create("[::1]:80");
         Assertions.assertThat(host.getHostName()).isEqualTo("::1");
