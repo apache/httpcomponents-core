@@ -64,6 +64,7 @@ public final class IOReactorConfig {
     private final SocketAddress socksProxyAddress;
     private final String socksProxyUsername;
     private final String socksProxyPassword;
+    private final int writeChunkSize;
 
     IOReactorConfig(
             final TimeValue selectInterval,
@@ -82,7 +83,8 @@ public final class IOReactorConfig {
             final int tcpKeepCount,
             final SocketAddress socksProxyAddress,
             final String socksProxyUsername,
-            final String socksProxyPassword) {
+            final String socksProxyPassword,
+            final int writeChunkSize) {
         super();
         this.selectInterval = selectInterval;
         this.ioThreadCount = ioThreadCount;
@@ -101,6 +103,7 @@ public final class IOReactorConfig {
         this.socksProxyAddress = socksProxyAddress;
         this.socksProxyUsername = socksProxyUsername;
         this.socksProxyPassword = socksProxyPassword;
+        this.writeChunkSize = writeChunkSize;
     }
 
     /**
@@ -240,6 +243,14 @@ public final class IOReactorConfig {
         return this.socksProxyPassword;
     }
 
+    /**
+     * @see Builder#setWriteChunkSize(int)
+     * @since 5.6
+     */
+    public int getWriteChunkSize() {
+        return this.writeChunkSize;
+    }
+
     public static Builder custom() {
         return new Builder();
     }
@@ -262,8 +273,11 @@ public final class IOReactorConfig {
             .setTcpKeepCount(config.getTcpKeepCount())
             .setSocksProxyAddress(config.getSocksProxyAddress())
             .setSocksProxyUsername(config.getSocksProxyUsername())
-            .setSocksProxyPassword(config.getSocksProxyPassword());
+            .setSocksProxyPassword(config.getSocksProxyPassword())
+            .setWriteChunkSize(config.getWriteChunkSize());
     }
+
+    private static final int INIT_WRITE_CHUNK_SIZE = 16 * 1024;
 
     public static class Builder {
 
@@ -311,6 +325,7 @@ public final class IOReactorConfig {
         private SocketAddress socksProxyAddress;
         private String socksProxyUsername;
         private String socksProxyPassword;
+        private int writeChunkSize;
 
         Builder() {
             this.selectInterval = TimeValue.ofSeconds(1);
@@ -330,6 +345,7 @@ public final class IOReactorConfig {
             this.socksProxyAddress = null;
             this.socksProxyUsername = null;
             this.socksProxyPassword = null;
+            this.writeChunkSize = INIT_WRITE_CHUNK_SIZE;
         }
 
         /**
@@ -596,6 +612,21 @@ public final class IOReactorConfig {
             return this;
         }
 
+        /**
+         * Sets the maximum number of bytes written to the underlying channel
+         * from a heap buffer in a single write operation.
+         * <p>
+         * Default: {@code 16384} (16 KiB)
+         * </p>
+         *
+         * @return this instance.
+         * @since 5.6
+         */
+        public Builder setWriteChunkSize(final int writeChunkSize) {
+            this.writeChunkSize = Args.positive(writeChunkSize, "Write chunk size");
+            return this;
+        }
+
         public IOReactorConfig build() {
             return new IOReactorConfig(
                     selectInterval != null ? selectInterval : TimeValue.ofSeconds(1),
@@ -608,7 +639,7 @@ public final class IOReactorConfig {
                     trafficClass,
                     sndBufSize, rcvBufSize, backlogSize,
                     tcpKeepIdle, tcpKeepInterval, tcpKeepCount,
-                    socksProxyAddress, socksProxyUsername, socksProxyPassword);
+                    socksProxyAddress, socksProxyUsername, socksProxyPassword, writeChunkSize);
         }
 
     }
@@ -628,6 +659,7 @@ public final class IOReactorConfig {
                 .append(", rcvBufSize=").append(this.rcvBufSize)
                 .append(", backlogSize=").append(this.backlogSize)
                 .append(", socksProxyAddress=").append(this.socksProxyAddress)
+                .append(", writeChunkSize=").append(this.writeChunkSize)
                 .append("]");
         return builder.toString();
     }
