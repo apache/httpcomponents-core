@@ -83,13 +83,7 @@ public class BasicHttpRequest extends HeaderGroup implements HttpRequest {
     public BasicHttpRequest(final String method, final String path) {
         super();
         this.method = method;
-        if (path != null) {
-            try {
-                setUri(new URI(path));
-            } catch (final URISyntaxException ex) {
-                this.path = path;
-            }
-        }
+        setRequestTarget(path);
     }
 
     /**
@@ -134,13 +128,7 @@ public class BasicHttpRequest extends HeaderGroup implements HttpRequest {
     public BasicHttpRequest(final Method method, final String path) {
         super();
         this.method = Args.notNull(method, "Method").name();
-        if (path != null) {
-            try {
-                setUri(new URI(path));
-            } catch (final URISyntaxException ex) {
-                this.path = path;
-            }
-        }
+        setRequestTarget(path);
     }
 
     /**
@@ -172,6 +160,24 @@ public class BasicHttpRequest extends HeaderGroup implements HttpRequest {
         super();
         this.method = Args.notNull(method, "Method").name();
         setUri(Args.notNull(requestUri, "Request URI"));
+    }
+
+    private void setRequestTarget(final String requestTarget) {
+        if (requestTarget == null) {
+            return;
+        }
+        if (requestTarget.startsWith("//")) {
+            // An absolute-path request target can begin with an empty path segment, whereas
+            // java.net.URI reads the leading '//' as the authority of a network-path reference
+            // (RFC 3986 section 4.2). No request target form carries an authority without a scheme.
+            this.path = requestTarget;
+            return;
+        }
+        try {
+            setUri(new URI(requestTarget));
+        } catch (final URISyntaxException ex) {
+            this.path = requestTarget;
+        }
     }
 
     @Override
