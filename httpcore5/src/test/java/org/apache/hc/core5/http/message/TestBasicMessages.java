@@ -157,6 +157,24 @@ class TestBasicMessages {
     }
 
     @Test
+    void testRequestWithEmptyFirstPathSegment() throws Exception {
+        final HttpRequest request = new BasicHttpRequest(Method.GET, "//somehost/stuff?param=value");
+        Assertions.assertThat(request.getMethod()).isEqualTo(Method.GET.name());
+        Assertions.assertThat(request.getPath()).isEqualTo("//somehost/stuff?param=value");
+        Assertions.assertThat(request.getScheme()).isNull();
+        Assertions.assertThat(request.getAuthority()).isNull();
+    }
+
+    @Test
+    void testRequestWithEmptyFirstPathSegmentAndStringMethod() throws Exception {
+        final HttpRequest request = new BasicHttpRequest("GET", "//somehost/stuff");
+        Assertions.assertThat(request.getMethod()).isEqualTo("GET");
+        Assertions.assertThat(request.getPath()).isEqualTo("//somehost/stuff");
+        Assertions.assertThat(request.getScheme()).isNull();
+        Assertions.assertThat(request.getAuthority()).isNull();
+    }
+
+    @Test
     void testRequestWithNoPath() throws Exception {
         final HttpRequest request = new BasicHttpRequest(Method.GET, new URI("http://host"));
         Assertions.assertThat(request.getMethod()).isEqualTo(Method.GET.name());
