@@ -83,13 +83,7 @@ public class BasicHttpRequest extends HeaderGroup implements HttpRequest {
     public BasicHttpRequest(final String method, final String path) {
         super();
         this.method = method;
-        if (path != null) {
-            try {
-                setUri(new URI(path));
-            } catch (final URISyntaxException ex) {
-                this.path = path;
-            }
-        }
+        initPath(path);
     }
 
     /**
@@ -134,13 +128,7 @@ public class BasicHttpRequest extends HeaderGroup implements HttpRequest {
     public BasicHttpRequest(final Method method, final String path) {
         super();
         this.method = Args.notNull(method, "Method").name();
-        if (path != null) {
-            try {
-                setUri(new URI(path));
-            } catch (final URISyntaxException ex) {
-                this.path = path;
-            }
-        }
+        initPath(path);
     }
 
     /**
@@ -172,6 +160,24 @@ public class BasicHttpRequest extends HeaderGroup implements HttpRequest {
         super();
         this.method = Args.notNull(method, "Method").name();
         setUri(Args.notNull(requestUri, "Request URI"));
+    }
+
+    private void initPath(final String path) {
+        if (path == null) {
+            return;
+        }
+        if (path.startsWith("//")) {
+            // A request path can begin with an empty segment, whereas java.net.URI reads the
+            // leading '//' as the authority of a network-path reference (RFC 3986 section 4.2).
+            // A request path on its own never carries an authority.
+            this.path = path;
+            return;
+        }
+        try {
+            setUri(new URI(path));
+        } catch (final URISyntaxException ex) {
+            this.path = path;
+        }
     }
 
     @Override

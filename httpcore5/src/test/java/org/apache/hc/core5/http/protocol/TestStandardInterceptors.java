@@ -1041,6 +1041,18 @@ class TestStandardInterceptors {
     }
 
     @Test
+    void testRequestEmptyFirstPathSegmentDoesNotOverrideHostHeader() throws Exception {
+        final HttpCoreContext context = HttpCoreContext.create();
+        final BasicClassicHttpRequest request = new BasicClassicHttpRequest(Method.GET, "//somehost/blah");
+        request.setVersion(HttpVersion.HTTP_1_1);
+        request.setHeader(HttpHeaders.HOST, "blah");
+        final RequestValidateHost interceptor = new RequestValidateHost();
+        interceptor.process(request, request.getEntity(), context);
+        Assertions.assertThat(request.getAuthority()).isEqualTo(new URIAuthority("blah"));
+        Assertions.assertThat(request.getPath()).isEqualTo("//somehost/blah");
+    }
+
+    @Test
     void testRequestConformance() {
         final HttpCoreContext context = HttpCoreContext.create();
         final BasicClassicHttpRequest request = new BasicClassicHttpRequest(Method.GET, "/");
