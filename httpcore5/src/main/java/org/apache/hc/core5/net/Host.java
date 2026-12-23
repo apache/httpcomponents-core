@@ -31,6 +31,7 @@ import java.net.IDN;
 import java.net.URISyntaxException;
 
 import org.apache.hc.core5.annotation.Contract;
+import org.apache.hc.core5.annotation.Internal;
 import org.apache.hc.core5.annotation.ThreadingBehavior;
 import org.apache.hc.core5.util.Args;
 import org.apache.hc.core5.util.LangUtils;
@@ -127,7 +128,14 @@ public final class Host implements NamedEndpoint, Serializable {
         return parse(s, cursor);
     }
 
-    static void format(final StringBuilder buf, final NamedEndpoint endpoint) {
+    /**
+     * Appends the host name and the port of the given endpoint to the buffer,
+     * with an IPv6 address in brackets.
+     *
+     * @since 5.5
+     */
+    @Internal
+    public static void format(final StringBuilder buf, final NamedEndpoint endpoint) {
         final String hostName = endpoint.getHostName();
         if (InetAddressUtils.isIPv6(hostName)) {
             buf.append('[').append(hostName).append(']');

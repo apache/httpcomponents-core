@@ -43,6 +43,7 @@ import org.apache.hc.core5.http.ProtocolVersion;
 import org.apache.hc.core5.http.URIScheme;
 import org.apache.hc.core5.http.message.BasicHttpRequest;
 import org.apache.hc.core5.http.message.BasicNameValuePair;
+import org.apache.hc.core5.net.Host;
 import org.apache.hc.core5.net.URIAuthority;
 import org.apache.hc.core5.util.TextUtils;
 
@@ -150,10 +151,7 @@ public abstract class AbstractRequestBuilder<T> extends AbstractMessageBuilder<T
         final StringBuilder buf = new StringBuilder();
         if (this.authority != null) {
             buf.append(this.scheme != null ? this.scheme : URIScheme.HTTP.id).append("://");
-            buf.append(this.authority.getHostName());
-            if (this.authority.getPort() >= 0) {
-                buf.append(":").append(this.authority.getPort());
-            }
+            Host.format(buf, this.authority);
         }
         if (this.path == null) {
             buf.append("/");

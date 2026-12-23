@@ -35,6 +35,7 @@ import org.apache.hc.core5.http.HttpRequest;
 import org.apache.hc.core5.http.Method;
 import org.apache.hc.core5.http.ProtocolVersion;
 import org.apache.hc.core5.http.URIScheme;
+import org.apache.hc.core5.net.Host;
 import org.apache.hc.core5.net.URIAuthority;
 import org.apache.hc.core5.util.Args;
 import org.apache.hc.core5.util.TextUtils;
@@ -296,10 +297,7 @@ public class BasicHttpRequest extends HeaderGroup implements HttpRequest {
     private void assembleRequestUri(final StringBuilder buf) {
         if (this.authority != null) {
             buf.append(this.scheme != null ? this.scheme : URIScheme.HTTP.id).append("://");
-            buf.append(this.authority.getHostName());
-            if (this.authority.getPort() >= 0) {
-                buf.append(":").append(this.authority.getPort());
-            }
+            Host.format(buf, this.authority);
         }
         if (this.path == null) {
             buf.append("/");
