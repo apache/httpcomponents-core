@@ -85,6 +85,11 @@ class TestContentType {
         final ContentType contentType = ContentType.create("Text/Plain", "ascii");
         Assertions.assertThat(contentType.getMimeType()).isEqualTo("text/plain");
         Assertions.assertThat(contentType.getCharset()).isEqualTo(StandardCharsets.US_ASCII);
+
+        final ContentType contentTypeWithParams = ContentType.create("Text/Plain",
+                new BasicNameValuePair("charset", "UTF-8"));
+        Assertions.assertThat(contentTypeWithParams.getMimeType()).isEqualTo("text/plain");
+        Assertions.assertThat(contentTypeWithParams.getCharset()).isEqualTo(StandardCharsets.UTF_8);
     }
 
     @Test
