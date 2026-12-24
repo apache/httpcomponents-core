@@ -73,10 +73,10 @@ public class ProtocolVersionParser {
                     buffer, lowerBound, upperBound, cursor.getPos());
         }
         if (cursor.atEnd()) {
-            return factory != null ? factory.create(major, major) : new ProtocolVersion(protocol, major, 0);
+            return factory != null ? factory.create(major, 0) : new ProtocolVersion(protocol, major, 0);
         }
         if (buffer.charAt(cursor.getPos()) != FULL_STOP) {
-            return factory != null ? factory.create(major, major) : new ProtocolVersion(protocol, major, 0);
+            return factory != null ? factory.create(major, 0) : new ProtocolVersion(protocol, major, 0);
         } else {
             cursor.updatePos(cursor.getPos() + 1);
             final String token2 = tokenizer.parseToken(buffer, cursor,
