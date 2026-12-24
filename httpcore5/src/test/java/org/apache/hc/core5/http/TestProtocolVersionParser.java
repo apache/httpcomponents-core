@@ -86,6 +86,15 @@ class TestProtocolVersionParser {
     }
 
     @Test
+    void testParseVersionWithFactoryOmittingMinor() throws Exception {
+        final ProtocolVersion v1 = impl.parse("HTTP", HttpVersion::get, "2", new Tokenizer.Cursor(0, 1), null);
+        Assertions.assertThat(v1).isEqualTo(HttpVersion.HTTP_2_0);
+
+        final ProtocolVersion v2 = impl.parse("HTTP", HttpVersion::get, "2 200 OK", new Tokenizer.Cursor(0, 8), null);
+        Assertions.assertThat(v2).isEqualTo(HttpVersion.HTTP_2_0);
+    }
+
+    @Test
     void testParseProtocolVersion() throws Exception {
         Assertions.assertThat(parseStr("PROTO/1  ")).isEqualTo(new ProtocolVersion("PROTO", 1, 0));
         Assertions.assertThat(parseStr("PROTO/1.1   ")).isEqualTo(new ProtocolVersion("PROTO", 1, 1));
