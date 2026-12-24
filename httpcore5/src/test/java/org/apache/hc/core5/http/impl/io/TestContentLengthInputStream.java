@@ -107,6 +107,21 @@ class TestContentLengthInputStream {
     }
 
     @Test
+    void testAvailableLargeContentLength() throws IOException {
+        final ByteArrayInputStream inputStream1 = new ByteArrayInputStream(new byte[] {1, 2, 3, 4});
+        final SessionInputBuffer inBuffer1 = new SessionInputBufferImpl(16);
+        final InputStream in1 = new ContentLengthInputStream(inBuffer1, inputStream1, (1L << 31) + 100L);
+        Assertions.assertThat(in1.read()).isEqualTo(1);
+        Assertions.assertThat(in1.available()).isEqualTo(3);
+
+        final ByteArrayInputStream inputStream2 = new ByteArrayInputStream(new byte[] {1, 2, 3, 4});
+        final SessionInputBuffer inBuffer2 = new SessionInputBufferImpl(16);
+        final InputStream in2 = new ContentLengthInputStream(inBuffer2, inputStream2, (1L << 32) + 1L);
+        Assertions.assertThat(in2.read()).isEqualTo(1);
+        Assertions.assertThat(in2.available()).isEqualTo(3);
+    }
+
+    @Test
     void testClose() throws IOException {
         final String s = "1234567890123456-";
         final ByteArrayInputStream inputStream = new ByteArrayInputStream(s.getBytes(StandardCharsets.US_ASCII));

@@ -113,7 +113,7 @@ public class ContentLengthInputStream extends InputStream {
     @Override
     public int available() throws IOException {
         final int len = this.buffer.length();
-        return Math.min(len, (int) (this.contentLength - this.pos));
+        return (int) Math.min(len, this.contentLength - this.pos);
     }
 
     /**
