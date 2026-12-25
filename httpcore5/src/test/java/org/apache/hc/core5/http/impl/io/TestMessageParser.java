@@ -31,6 +31,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
+import org.apache.hc.core5.http.ConnectionClosedException;
 import org.apache.hc.core5.http.Header;
 import org.apache.hc.core5.http.HttpException;
 import org.apache.hc.core5.http.ProtocolException;
@@ -160,7 +161,7 @@ class TestMessageParser {
         final MockParser parser = new MockParser(Http1Config.DEFAULT, BasicLineParser.INSTANCE);
 
         final String s = "first-message-line\r\n" +
-                "";
+                "\r\n";
         final ByteArrayInputStream inputStream = new ByteArrayInputStream(s.getBytes(StandardCharsets.US_ASCII));
         final SessionInputBuffer inBuffer = new SessionInputBufferImpl(16, StandardCharsets.US_ASCII.newDecoder());
 
@@ -170,6 +171,26 @@ class TestMessageParser {
 
         Assertions.assertThat(headers).isNotNull();
         Assertions.assertThat(headers.length).isEqualTo(0);
+    }
+
+    @Test
+    void testEndOfStreamBeforeEmptyLine() {
+        final String[] truncatedHeads = {
+                "first-message-line",
+                "first-message-line\r\n",
+                "first-message-line\r\nheader1: stuff",
+                "first-message-line\r\nheader1: stuff\r\n",
+                "first-message-line\r\nheader1: stuff\r\nhead"
+        };
+        for (final String s : truncatedHeads) {
+            final MockParser parser = new MockParser(Http1Config.DEFAULT, BasicLineParser.INSTANCE);
+            final ByteArrayInputStream inputStream = new ByteArrayInputStream(s.getBytes(StandardCharsets.US_ASCII));
+            final SessionInputBuffer inBuffer = new SessionInputBufferImpl(16, StandardCharsets.US_ASCII.newDecoder());
+
+            Assertions.assertThatThrownBy(() -> parser.parse(inBuffer, inputStream))
+                    .as(s)
+                    .isInstanceOf(ConnectionClosedException.class);
+        }
     }
 
     @Test

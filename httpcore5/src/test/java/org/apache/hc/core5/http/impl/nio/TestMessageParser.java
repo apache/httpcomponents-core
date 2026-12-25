@@ -225,7 +225,7 @@ class TestMessageParser {
         final MockParser parser = new MockParser(Http1Config.DEFAULT, BasicLineParser.INSTANCE);
 
         final String s = "first-message-line\r\n" +
-                "";
+                "\r\n";
         final SessionInputBuffer inbuf = new SessionInputBufferImpl(1024, 1024);
         final ReadableByteChannel channel1 = newChannel(s);
         inbuf.fill(channel1);
@@ -237,6 +237,25 @@ class TestMessageParser {
 
         Assertions.assertThat(headers).isNotNull();
         Assertions.assertThat(headers.length).isEqualTo(0);
+    }
+
+    @Test
+    void testEndOfStreamBeforeEmptyLine() throws Exception {
+        final String[] truncatedHeads = {
+                "first-message-line",
+                "first-message-line\r\n",
+                "first-message-line\r\nheader1: stuff",
+                "first-message-line\r\nheader1: stuff\r\n",
+                "first-message-line\r\nheader1: stuff\r\nhead"
+        };
+        for (final String s : truncatedHeads) {
+            final MockParser parser = new MockParser(Http1Config.DEFAULT, BasicLineParser.INSTANCE);
+            final SessionInputBuffer inbuf = new SessionInputBufferImpl(1024, 1024);
+            inbuf.fill(newChannel(s));
+
+            Assertions.assertThat(parser.parse(inbuf, true)).as(s).isNull();
+            Assertions.assertThat(inbuf.hasData()).as(s).isFalse();
+        }
     }
 
     @Test

@@ -36,6 +36,7 @@ import java.nio.charset.StandardCharsets;
 
 import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.ClassicHttpResponse;
+import org.apache.hc.core5.http.ConnectionClosedException;
 import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.Method;
@@ -99,6 +100,19 @@ class TestDefaultBHttpServerConnection {
 
         Assertions.assertThat(conn.getEndpointDetails().getSocketTimeout()).isEqualTo(Timeout.ofMilliseconds(0));
         Assertions.assertThat(conn.getEndpointDetails().toString()).isEqualTo("null<->null");
+    }
+
+    @Test
+    void testReadTruncatedRequestHead() throws Exception {
+        final String s = "GET / HTTP/1.1\r\nUser-Agent: test\r\n";
+        final ByteArrayInputStream inStream = new ByteArrayInputStream(s.getBytes(StandardCharsets.US_ASCII));
+        Mockito.when(socket.getInputStream()).thenReturn(inStream);
+
+        conn.bind(socket);
+
+        Assertions.assertThatThrownBy(() -> conn.receiveRequestHeader())
+                .isInstanceOf(ConnectionClosedException.class);
+        Assertions.assertThat(conn.getEndpointDetails().getRequestCount()).isEqualTo(0);
     }
 
     @Test
