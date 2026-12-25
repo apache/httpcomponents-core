@@ -196,9 +196,6 @@ public abstract class AbstractMessageParser<T extends HttpMessage> implements NH
                 }
                 break;
             }
-            if (endOfStream && !sessionBuffer.hasData()) {
-                this.state = State.COMPLETED;
-            }
         }
         if (this.state == State.COMPLETED) {
             for (final CharArrayBuffer buffer : this.headerBufs) {
