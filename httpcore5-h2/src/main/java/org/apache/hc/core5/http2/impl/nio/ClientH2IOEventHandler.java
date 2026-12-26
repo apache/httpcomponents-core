@@ -42,6 +42,12 @@ public class ClientH2IOEventHandler extends AbstractH2IOEventHandler {
         super(streamMultiplexer);
     }
 
+    ClientH2IOEventHandler(
+            final ClientH2StreamMultiplexer streamMultiplexer,
+            final H2PoolSessionSupport sessionSupport) {
+        super(streamMultiplexer, sessionSupport);
+    }
+
     @Override
     public String toString() {
         final StringBuilder buf = new StringBuilder();
