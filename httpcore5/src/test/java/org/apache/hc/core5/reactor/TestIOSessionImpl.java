@@ -307,6 +307,34 @@ class TestIOSessionImpl {
 
     @Test
     @SuppressWarnings("resource")
+    void customWriteChunkSizeIsHonored() throws Exception {
+        try (Selector selector = Selector.open();
+             SocketChannel channel = SocketChannel.open()) {
+            channel.configureBlocking(false);
+            final SelectionKey key = channel.register(selector, SelectionKey.OP_READ);
+            final WriteRecordingChannel mockChannel = new WriteRecordingChannel();
+            final IOSessionImpl session = new IOSessionImpl("t", key, mockChannel, null, 8 * 1024);
+
+            final byte[] content = new byte[8 * 1024 * 2 + 16];
+            for (int i = 0; i < content.length; i++) {
+                content[i] = (byte) i;
+            }
+            final ByteBuffer src = ByteBuffer.wrap(content);
+
+            final int bytesWritten = session.write(src);
+
+            Assertions.assertThat(bytesWritten).isEqualTo(content.length);
+            Assertions.assertThat(src.hasRemaining()).isFalse();
+            Assertions.assertThat(mockChannel.writeSizes.size()).isEqualTo(3);
+            for (final int size : mockChannel.writeSizes) {
+                Assertions.assertThat(size <= 8 * 1024).isTrue();
+            }
+            Assertions.assertThat(mockChannel.toByteArray()).containsExactly(content);
+        }
+    }
+
+    @Test
+    @SuppressWarnings("resource")
     void smallHeapBufferWriteIsNotChunked() throws Exception {
         try (Selector selector = Selector.open();
              SocketChannel channel = SocketChannel.open()) {
