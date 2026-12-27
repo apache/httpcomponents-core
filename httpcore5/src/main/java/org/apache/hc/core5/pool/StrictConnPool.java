@@ -159,10 +159,12 @@ public class StrictConnPool<T, C extends ModalCloseable> implements ManagedConnP
                 this.routeToPool.clear();
                 this.leased.clear();
                 this.available.clear();
+                this.completedRequests.addAll(this.pendingRequests);
                 this.pendingRequests.clear();
             } finally {
                 this.lock.unlock();
             }
+            fireCallbacks();
         }
     }
 

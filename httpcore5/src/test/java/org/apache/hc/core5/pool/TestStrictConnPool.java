@@ -38,6 +38,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.apache.hc.core5.concurrent.FutureCallback;
 import org.apache.hc.core5.http.HttpConnection;
 import org.apache.hc.core5.io.CloseMode;
 import org.apache.hc.core5.util.DeadlineTimeoutException;
@@ -46,6 +47,8 @@ import org.apache.hc.core5.util.Timeout;
 import org.assertj.core.api.Assertions;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mockito;
 
@@ -686,6 +689,32 @@ class TestStrictConnPool {
                 .isInstanceOf(IllegalStateException.class);
         // Ignored if shut down
         pool.release(new PoolEntry<>("somehost"), true);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloseMode.class)
+    void testCloseCancelsPendingLeaseRequest(final CloseMode closeMode) throws Exception {
+        final HttpConnection conn1 = Mockito.mock(HttpConnection.class);
+        @SuppressWarnings("unchecked")
+        final FutureCallback<PoolEntry<String, HttpConnection>> callback = Mockito.mock(FutureCallback.class);
+        final StrictConnPool<String, HttpConnection> pool = new StrictConnPool<>(1, 1);
+        try {
+            final PoolEntry<String, HttpConnection> leased = pool.lease("somehost", null).get(1, TimeUnit.SECONDS);
+            leased.assignConnection(conn1);
+
+            final Future<PoolEntry<String, HttpConnection>> pending =
+                    pool.lease("somehost", null, Timeout.DISABLED, callback);
+            Assertions.assertThat(pending.isDone()).isFalse();
+            Assertions.assertThat(pool.getTotalStats().getPending()).isEqualTo(1);
+
+            pool.close(closeMode);
+
+            Assertions.assertThat(pending.isCancelled()).isTrue();
+            Assertions.assertThatThrownBy(pending::get).isInstanceOf(CancellationException.class);
+            Mockito.verify(callback).cancelled();
+        } finally {
+            pool.close(CloseMode.IMMEDIATE);
+        }
     }
 
 }
