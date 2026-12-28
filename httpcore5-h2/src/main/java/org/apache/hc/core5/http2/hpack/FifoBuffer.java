@@ -27,6 +27,8 @@
 
 package org.apache.hc.core5.http2.hpack;
 
+import java.util.Arrays;
+
 import org.apache.hc.core5.http.Header;
 
 final class FifoBuffer {
@@ -58,6 +60,7 @@ final class FifoBuffer {
     }
 
     public void clear() {
+        Arrays.fill(array, null);
         head = 0;
         tail = 0;
     }

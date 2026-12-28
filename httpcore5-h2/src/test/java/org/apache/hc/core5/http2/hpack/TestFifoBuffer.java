@@ -88,6 +88,25 @@ class TestFifoBuffer {
     }
 
     @Test
+    void testClearResetsEntriesAndState() {
+        final FifoBuffer fifoBuffer = new FifoBuffer(4);
+        final HPackHeader h1 = new HPackHeader("h", "1");
+        final HPackHeader h2 = new HPackHeader("h", "2");
+
+        fifoBuffer.addFirst(h1);
+        fifoBuffer.addFirst(h2);
+        Assertions.assertThat(fifoBuffer.size()).isEqualTo(2);
+
+        fifoBuffer.clear();
+
+        Assertions.assertThat(fifoBuffer.size()).isEqualTo(0);
+        Assertions.assertThat(fifoBuffer.getFirst()).isNull();
+        Assertions.assertThat(fifoBuffer.getLast()).isNull();
+        Assertions.assertThat(fifoBuffer.removeLast()).isNull();
+        Assertions.assertThat(fifoBuffer.size()).isEqualTo(0);
+    }
+
+    @Test
     void testExpand() {
 
         final HPackHeader h1 = new HPackHeader("h", "1");
