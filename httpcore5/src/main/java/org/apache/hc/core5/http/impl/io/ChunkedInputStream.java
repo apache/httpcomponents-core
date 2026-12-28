@@ -156,8 +156,11 @@ public class ChunkedInputStream extends InputStream {
             if (pos >= chunkSize) {
                 state = State.CHUNK_CRLF;
             }
+            return b;
         }
-        return b;
+        eof = true;
+        throw new TruncatedChunkException("Truncated chunk (expected size: %d; actual size: %d)",
+                        chunkSize, pos);
     }
 
     /**
