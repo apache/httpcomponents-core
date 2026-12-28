@@ -68,12 +68,14 @@ public class RequestValidateHost implements HttpRequestInterceptor {
             throws HttpException, IOException {
         Args.notNull(request, "HTTP request");
 
+        // Multiple Host headers are not allowed, also with an absolute request URI
+        final Header header = request.getHeader(HttpHeaders.HOST);
+
         // Request authority already specified (likely in an absolute request URI)
         if (request.getAuthority() != null) {
             return;
         }
 
-        final Header header = request.getHeader(HttpHeaders.HOST);
         if (header != null) {
             final URIAuthority authority;
             try {

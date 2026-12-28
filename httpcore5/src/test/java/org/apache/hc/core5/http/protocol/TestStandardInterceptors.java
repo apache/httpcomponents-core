@@ -1031,6 +1031,17 @@ class TestStandardInterceptors {
     }
 
     @Test
+    void testRequestAbsoluteRequestURIMultipleHostHeaders() {
+        final HttpCoreContext context = HttpCoreContext.create();
+        final BasicClassicHttpRequest request = new BasicClassicHttpRequest(Method.GET, "http://somehost/blah");
+        request.addHeader(HttpHeaders.HOST, "somehost");
+        request.addHeader(HttpHeaders.HOST, "blah");
+        final RequestValidateHost interceptor = new RequestValidateHost();
+        Assertions.assertThatThrownBy(() ->
+                interceptor.process(request, request.getEntity(), context)).isInstanceOf(ProtocolException.class);
+    }
+
+    @Test
     void testRequestAbsoluteRequestURITakesPrecedenceOverHostHeader() throws Exception {
         final HttpCoreContext context = HttpCoreContext.create();
         final BasicClassicHttpRequest request = new BasicClassicHttpRequest(Method.GET, "https://somehost/blah?huh");
