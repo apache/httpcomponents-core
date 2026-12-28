@@ -718,18 +718,22 @@ public class MessageSupport {
      * @since 5.3
      */
     public static Set<String> hopByHopConnectionSpecific(final MessageHeaders headers) {
-        final Header connectionHeader = headers.getFirstHeader(HttpHeaders.CONNECTION);
-        final String connDirective = connectionHeader != null ? connectionHeader.getValue() : null;
-        // Disregard most common 'Close' and 'Keep-Alive' tokens
-        if (connDirective != null &&
-                !connDirective.equalsIgnoreCase(HeaderElements.CLOSE) &&
-                !connDirective.equalsIgnoreCase(HeaderElements.KEEP_ALIVE)) {
-            final TreeSet<String> result = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-            result.addAll(HOP_BY_HOP);
-            result.addAll(parseTokens(connectionHeader));
-            return result;
+        final TreeSet<String> connectionTokens = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        parseTokens(headers, HttpHeaders.CONNECTION, token -> {
+            // Disregard empty and most common 'Close' and 'Keep-Alive' tokens
+            if (!token.isEmpty() &&
+                    !token.equalsIgnoreCase(HeaderElements.CLOSE) &&
+                    !token.equalsIgnoreCase(HeaderElements.KEEP_ALIVE)) {
+                connectionTokens.add(token);
+            }
+        });
+        if (connectionTokens.isEmpty()) {
+            return HOP_BY_HOP;
         }
-        return HOP_BY_HOP;
+        final TreeSet<String> result = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        result.addAll(HOP_BY_HOP);
+        result.addAll(connectionTokens);
+        return result;
     }
 
     /**

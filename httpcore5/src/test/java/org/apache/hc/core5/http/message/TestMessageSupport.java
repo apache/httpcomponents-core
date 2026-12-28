@@ -543,6 +543,22 @@ class TestMessageSupport {
     }
 
     @Test
+    void testHopByHopHeadersConnectionSpecificMultipleConnectionHeaders() {
+        final HttpResponse response = BasicResponseBuilder.create(HttpStatus.SC_OK)
+                .addHeader(HttpHeaders.CONNECTION, "close")
+                .addHeader(HttpHeaders.CONNECTION, "X-Private, , X-Other")
+                .addHeader(HttpHeaders.CONNECTION, "keep-alive, X-Third")
+                .addHeader("X-Private", "secret")
+                .build();
+        final Set<String> hopByHopConnectionSpecific = MessageSupport.hopByHopConnectionSpecific(response);
+        Assertions.assertThat(hopByHopConnectionSpecific.contains("X-Private")).isTrue();
+        Assertions.assertThat(hopByHopConnectionSpecific.contains("x-other")).isTrue();
+        Assertions.assertThat(hopByHopConnectionSpecific.contains("X-Third")).isTrue();
+        Assertions.assertThat(hopByHopConnectionSpecific.contains("")).isFalse();
+        Assertions.assertThat(hopByHopConnectionSpecific.contains("close")).isFalse();
+    }
+
+    @Test
     void testMessageWithContentLength() throws Exception {
         final HttpMessage message = new BasicHttpResponse(200);
         message.addHeader("Content-Length", "100");
