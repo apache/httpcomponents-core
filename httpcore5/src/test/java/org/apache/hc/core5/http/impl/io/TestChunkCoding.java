@@ -39,6 +39,7 @@ import org.apache.hc.core5.http.Header;
 import org.apache.hc.core5.http.MalformedChunkCodingException;
 import org.apache.hc.core5.http.MessageConstraintException;
 import org.apache.hc.core5.http.StreamClosedException;
+import org.apache.hc.core5.http.TruncatedChunkException;
 import org.apache.hc.core5.http.io.SessionInputBuffer;
 import org.apache.hc.core5.http.io.SessionOutputBuffer;
 import org.apache.hc.core5.http.message.BasicHeader;
@@ -309,6 +310,28 @@ class TestChunkCoding {
                             in.read(buffer))
                     .isInstanceOf(MalformedChunkCodingException.class);
         }
+    }
+
+    @Test
+    void testCorruptChunkedInputStreamTruncatedChunkOneByteRead() throws IOException {
+        final String s = "3\r\n12";
+        final SessionInputBuffer inBuffer = new SessionInputBufferImpl(16);
+        final ByteArrayInputStream inputStream = new ByteArrayInputStream(s.getBytes(StandardCharsets.US_ASCII));
+        try (ChunkedInputStream in = new ChunkedInputStream(inBuffer, inputStream)) {
+            Assertions.assertThat(in.read()).isEqualTo('1');
+            Assertions.assertThat(in.read()).isEqualTo('2');
+            Assertions.assertThatThrownBy(in::read).isInstanceOf(TruncatedChunkException.class);
+        }
+    }
+
+    @Test
+    void testCorruptChunkedInputStreamCloseBeforeTruncatedChunk() throws IOException {
+        final String s = "2\r\n12\r\n3\r\n";
+        final SessionInputBuffer inBuffer = new SessionInputBufferImpl(16);
+        final ByteArrayInputStream inputStream = new ByteArrayInputStream(s.getBytes(StandardCharsets.US_ASCII));
+        final ChunkedInputStream in = new ChunkedInputStream(inBuffer, inputStream);
+        Assertions.assertThat(in.read(new byte[2])).isEqualTo(2);
+        Assertions.assertThatThrownBy(in::close).isInstanceOf(TruncatedChunkException.class);
     }
 
     // Invalid footer
