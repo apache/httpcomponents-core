@@ -1634,6 +1634,32 @@ class TestAbstractH2StreamMultiplexer {
     }
 
     @Test
+    void testOutboundTrailerNamesConvertedToLowerCase() throws Exception {
+        final AbstractH2StreamMultiplexer mux = new H2StreamMultiplexerImpl(
+                protocolIOSession,
+                FRAME_FACTORY,
+                StreamIdGenerator.EVEN,
+                httpProcessor,
+                CharCodingConfig.DEFAULT,
+                H2Config.custom().build(),
+                h2StreamListener,
+                () -> streamHandler);
+
+        final H2StreamChannel channel = mux.createChannel(1);
+        mux.createStream(channel, streamHandler);
+
+        channel.endStream(Collections.singletonList(new BasicHeader("X-Checksum", "AbC", true)));
+
+        Mockito.verify(h2StreamListener).onHeaderOutput(
+                ArgumentMatchers.any(), ArgumentMatchers.eq(1), headersCaptor.capture());
+        Assertions.assertThat(headersCaptor.getValue()).hasSize(1);
+        final Header trailer = headersCaptor.getValue().get(0);
+        Assertions.assertThat(trailer.getName()).isEqualTo("x-checksum");
+        Assertions.assertThat(trailer.getValue()).isEqualTo("AbC");
+        Assertions.assertThat(trailer.isSensitive()).isTrue();
+    }
+
+    @Test
     void testInputUnknownFrameTypeIgnored() throws Exception {
         final WritableByteChannelMock writableChannel = new WritableByteChannelMock(1024);
         final FrameOutputBuffer outBuffer = new FrameOutputBuffer(16 * 1024);

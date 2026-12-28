@@ -263,5 +263,20 @@ class TestClientPushH2StreamHandler {
                         new BasicHeader("x-checksum", "abc123")), true)).isInstanceOf(ProtocolException.class);
     }
 
+    @Test
+    void consumeTrailersWithInvalidValueRejected() throws Exception {
+        Mockito.when(pushHandlerFactory.create(Mockito.any(), Mockito.any())).thenReturn(pushConsumer);
+        handler.consumePromise(Arrays.asList(
+                new BasicHeader(":method", "GET"),
+                new BasicHeader(":scheme", "https"),
+                new BasicHeader(":authority", "example.com"),
+                new BasicHeader(":path", "/")));
+        handler.consumeHeader(Collections.singletonList(new BasicHeader(":status", "200")), false);
 
+        final List<Header> trailers = Collections.singletonList(new BasicHeader("x-foo", "1\r\nx-bar: 2"));
+        Assertions.assertThatThrownBy(() ->
+                        handler.consumeHeader(trailers, true))
+                .isInstanceOf(ProtocolException.class);
+        Mockito.verify(pushConsumer, Mockito.never()).streamEnd(Mockito.any());
+    }
 }

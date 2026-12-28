@@ -49,4 +49,30 @@ class TestTrailersValidationSupport {
                 TrailersValidationSupport.verify(Collections.singletonList(
                         new BasicHeader(":status", "200")))).isInstanceOf(ProtocolException.class);
     }
+
+    @Test
+    void testVerifyInboundRejectsInvalidNames() {
+        for (final String name : new String[] {"X-Foo", "x foo", "x:foo", "x\r\nfoo", "x\u007ffoo"}) {
+            Assertions.assertThatThrownBy(() ->
+                    TrailersValidationSupport.verifyInbound(Collections.singletonList(
+                            new BasicHeader(name, "bar")))).as(name).isInstanceOf(ProtocolException.class);
+        }
+    }
+
+    @Test
+    void testVerifyInboundRejectsInvalidValues() {
+        for (final String value : new String[] {"1\r\nx-bar: 2", "1\n2", "1\r2", "1\u00002", " 1", "1\t"}) {
+            Assertions.assertThatThrownBy(() ->
+                    TrailersValidationSupport.verifyInbound(Collections.singletonList(
+                            new BasicHeader("x-foo", value)))).as(value).isInstanceOf(ProtocolException.class);
+        }
+    }
+
+    @Test
+    void testVerifyInboundAcceptsValidNamesAndValues() throws Exception {
+        TrailersValidationSupport.verifyInbound(null);
+        TrailersValidationSupport.verifyInbound(Arrays.asList(
+                new BasicHeader("x-foo", "a b\tc"),
+                new BasicHeader("x-bar", "")));
+    }
 }

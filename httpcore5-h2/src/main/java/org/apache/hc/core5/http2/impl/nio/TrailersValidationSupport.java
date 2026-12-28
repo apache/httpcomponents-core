@@ -26,11 +26,15 @@
  */
 package org.apache.hc.core5.http2.impl.nio;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.apache.hc.core5.annotation.Internal;
 import org.apache.hc.core5.http.Header;
 import org.apache.hc.core5.http.ProtocolException;
+import org.apache.hc.core5.http.message.BasicHeader;
+import org.apache.hc.core5.http2.impl.FieldValidationSupport;
+import org.apache.hc.core5.util.TextUtils;
 
 @Internal
 final class TrailersValidationSupport {
@@ -45,6 +49,39 @@ final class TrailersValidationSupport {
                 throw new ProtocolException("Pseudo-header '" + name + "' is not allowed in trailers");
             }
         }
+    }
+
+    /**
+     * Applies the RFC 9113 section 8.2.1 checks to trailers received from the opposite endpoint.
+     */
+    static void verifyInbound(final List<? extends Header> trailers) throws ProtocolException {
+        verify(trailers);
+        if (trailers == null) {
+            return;
+        }
+        for (int i = 0; i < trailers.size(); i++) {
+            final Header trailer = trailers.get(i);
+            final String name = trailer.getName();
+            if (!FieldValidationSupport.isNameLowerCaseValid(name)) {
+                throw new ProtocolException("Trailer name '%s' is invalid", name);
+            }
+            if (!FieldValidationSupport.isValueValid(trailer.getValue())) {
+                throw new ProtocolException("Trailer value is invalid");
+            }
+        }
+    }
+
+    /**
+     * Converts trailer names to lower case as required by RFC 9113 section 8.2.
+     */
+    static List<Header> toLowerCaseNames(final List<? extends Header> trailers) {
+        final List<Header> result = new ArrayList<>(trailers.size());
+        for (int i = 0; i < trailers.size(); i++) {
+            final Header trailer = trailers.get(i);
+            result.add(new BasicHeader(
+                    TextUtils.toLowerCase(trailer.getName()), trailer.getValue(), trailer.isSensitive()));
+        }
+        return result;
     }
 
     private TrailersValidationSupport() {

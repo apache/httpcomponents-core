@@ -1712,7 +1712,7 @@ abstract class AbstractH2StreamMultiplexer implements Identifiable, HttpConnecti
                         // #endStream method should allow throwing HttpException in the future
                         throw new H2ConnectionException(H2Error.PROTOCOL_ERROR, ex.getMessage());
                     }
-                    commitHeaders(id, trailers, true);
+                    commitHeaders(id, TrailersValidationSupport.toLowerCaseNames(trailers), true);
                 } else {
                     final RawFrame frame = frameFactory.createData(id, null, true);
                     commitFrameInternal(frame);
