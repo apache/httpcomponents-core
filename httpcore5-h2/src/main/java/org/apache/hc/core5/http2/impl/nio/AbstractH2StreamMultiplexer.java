@@ -86,6 +86,7 @@ import org.apache.hc.core5.http2.hpack.HPackEncoder;
 import org.apache.hc.core5.http2.hpack.HPackException;
 import org.apache.hc.core5.http2.hpack.HeaderListConstraintException;
 import org.apache.hc.core5.http2.impl.BasicH2TransportMetrics;
+import org.apache.hc.core5.http2.impl.DefaultH2TrailersConverter;
 import org.apache.hc.core5.http2.nio.AsyncPingHandler;
 import org.apache.hc.core5.http2.nio.command.PingCommand;
 import org.apache.hc.core5.http2.nio.command.PushResponseCommand;
@@ -1707,12 +1708,12 @@ abstract class AbstractH2StreamMultiplexer implements Identifiable, HttpConnecti
                 localClosed = true;
                 if (trailers != null && !trailers.isEmpty()) {
                     try {
-                        TrailersValidationSupport.verify(trailers);
+                        final List<? extends Header> headers = DefaultH2TrailersConverter.INSTANCE.convertOutbound(trailers);
+                        commitHeaders(id, headers, true);
                     } catch (final ProtocolException ex) {
                         // #endStream method should allow throwing HttpException in the future
                         throw new H2ConnectionException(H2Error.PROTOCOL_ERROR, ex.getMessage());
                     }
-                    commitHeaders(id, TrailersValidationSupport.toLowerCaseNames(trailers), true);
                 } else {
                     final RawFrame frame = frameFactory.createData(id, null, true);
                     commitFrameInternal(frame);

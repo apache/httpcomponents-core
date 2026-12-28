@@ -63,6 +63,7 @@ import org.apache.hc.core5.http2.H2Error;
 import org.apache.hc.core5.http2.H2StreamResetException;
 import org.apache.hc.core5.http2.impl.DefaultH2RequestConverter;
 import org.apache.hc.core5.http2.impl.DefaultH2ResponseConverter;
+import org.apache.hc.core5.http2.impl.DefaultH2TrailersConverter;
 import org.apache.hc.core5.util.Asserts;
 
 class ServerH2StreamHandler implements H2StreamHandler {
@@ -277,11 +278,11 @@ class ServerH2StreamHandler implements H2StreamHandler {
                 if (!endStream) {
                     throw new H2StreamResetException(H2Error.PROTOCOL_ERROR, "Trailer headers must set END_STREAM");
                 }
-                TrailersValidationSupport.verifyInbound(headers);
+                final List<? extends Header> trailers = DefaultH2TrailersConverter.INSTANCE.convertInbound(headers);
                 validateContentLength();
                 requestState.set(MessageState.COMPLETE);
                 Asserts.notNull(exchangeHandler, "Exchange handler");
-                exchangeHandler.streamEnd(headers);
+                exchangeHandler.streamEnd(trailers);
                 break;
             default:
                 throw new ProtocolException("Unexpected message headers");
