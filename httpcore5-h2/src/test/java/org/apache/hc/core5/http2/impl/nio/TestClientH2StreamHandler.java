@@ -190,4 +190,14 @@ class TestClientH2StreamHandler {
                 .isInstanceOf(ProtocolException.class);
     }
 
+    @Test
+    void consumeTrailersWithInvalidValueRejected() throws Exception {
+        handler.consumeHeader(Collections.singletonList(new BasicHeader(":status", "200")), false);
+
+        final List<Header> trailers = Collections.singletonList(new BasicHeader("x-foo", "1\r\nx-bar: 2"));
+        Assertions.assertThatThrownBy(() ->
+                        handler.consumeHeader(trailers, true))
+                .isInstanceOf(ProtocolException.class);
+        Mockito.verify(exchangeHandler, Mockito.never()).streamEnd(Mockito.any());
+    }
 }

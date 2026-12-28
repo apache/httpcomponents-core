@@ -205,4 +205,20 @@ class TestServerH2StreamHandler {
 
     }
 
+    @Test
+    void consumeTrailersWithInvalidValueRejected() throws Exception {
+        Mockito.when(exchangeHandlerFactory.create(ArgumentMatchers.any(), ArgumentMatchers.any()))
+                .thenReturn(exchangeHandler);
+        handler.consumeHeader(Arrays.asList(
+                new BasicHeader(":method", "POST"),
+                new BasicHeader(":scheme", "https"),
+                new BasicHeader(":authority", "example.test"),
+                new BasicHeader(":path", "/upload")), false);
+
+        final List<Header> trailers = Collections.singletonList(new BasicHeader("x-foo", "1\r\nx-bar: 2"));
+        Assertions.assertThatThrownBy(() ->
+                        handler.consumeHeader(trailers, true))
+                .isInstanceOf(ProtocolException.class);
+        Mockito.verify(exchangeHandler, Mockito.never()).streamEnd(ArgumentMatchers.any());
+    }
 }

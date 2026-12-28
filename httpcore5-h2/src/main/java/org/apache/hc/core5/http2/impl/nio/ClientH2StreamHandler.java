@@ -244,7 +244,7 @@ class ClientH2StreamHandler implements H2StreamHandler {
                 if (!endStream) {
                     throw new ProtocolException("Trailer headers must set END_STREAM");
                 }
-                TrailersValidationSupport.verify(headers);
+                TrailersValidationSupport.verifyInbound(headers);
                 validateContentLength();
                 responseState.set(MessageState.COMPLETE);
                 exchangeHandler.streamEnd(headers);

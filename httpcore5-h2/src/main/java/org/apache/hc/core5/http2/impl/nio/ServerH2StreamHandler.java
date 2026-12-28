@@ -277,7 +277,7 @@ class ServerH2StreamHandler implements H2StreamHandler {
                 if (!endStream) {
                     throw new H2StreamResetException(H2Error.PROTOCOL_ERROR, "Trailer headers must set END_STREAM");
                 }
-                TrailersValidationSupport.verify(headers);
+                TrailersValidationSupport.verifyInbound(headers);
                 validateContentLength();
                 requestState.set(MessageState.COMPLETE);
                 Asserts.notNull(exchangeHandler, "Exchange handler");
