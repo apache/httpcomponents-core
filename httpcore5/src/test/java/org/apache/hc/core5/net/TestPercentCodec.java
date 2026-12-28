@@ -71,6 +71,9 @@ class TestPercentCodec {
         Assertions.assertThat(PercentCodec.decode("blah%21%20%", StandardCharsets.UTF_8)).isEqualTo("blah! %");
         Assertions.assertThat(PercentCodec.decode("blah%21%20%a", StandardCharsets.UTF_8)).isEqualTo("blah! %a");
         Assertions.assertThat(PercentCodec.decode("blah%21%20%wa", StandardCharsets.UTF_8)).isEqualTo("blah! %wa");
+        Assertions.assertThat(PercentCodec.decode("%%20", StandardCharsets.UTF_8)).isEqualTo("% ");
+        Assertions.assertThat(PercentCodec.decode("%x%20", StandardCharsets.UTF_8)).isEqualTo("%x ");
+        Assertions.assertThat(PercentCodec.decode("100%+a", StandardCharsets.UTF_8, true)).isEqualTo("100% a");
     }
 
     @Test
