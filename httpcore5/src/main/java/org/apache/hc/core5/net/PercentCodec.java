@@ -228,14 +228,14 @@ public class PercentCodec {
         while (cb.hasRemaining()) {
             final char c = cb.get();
             if (c == '%' && cb.remaining() >= 2) {
-                final char uc = cb.get();
-                final char lc = cb.get();
+                final char uc = cb.charAt(0);
+                final char lc = cb.charAt(1);
                 if (TextUtils.isHex(uc) && TextUtils.isHex(lc)) {
+                    cb.get();
+                    cb.get();
                     bb.put((byte) ((Character.digit(uc, RADIX) << 4) + Character.digit(lc, RADIX)));
                 } else {
                     bb.put((byte) '%');
-                    bb.put(asByte(uc));
-                    bb.put(asByte(lc));
                 }
             } else if (plusAsBlank && c == '+') {
                 bb.put((byte) ' ');
