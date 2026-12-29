@@ -366,4 +366,24 @@ class TestCharArrayBuffer {
                 .isInstanceOf(IndexOutOfBoundsException.class);
     }
 
+    @Test
+    void testAppendBufferRespectsSourceLengthNotCapacity() {
+        final CharArrayBuffer srcChars = new CharArrayBuffer(32);
+        srcChars.append("abc");
+        final CharArrayBuffer dstChars = new CharArrayBuffer(16);
+        Assertions.assertThatThrownBy(() -> dstChars.append(srcChars, 0, 5))
+                .isInstanceOf(IndexOutOfBoundsException.class);
+        Assertions.assertThatThrownBy(() -> dstChars.append(srcChars, 4, 1))
+                .isInstanceOf(IndexOutOfBoundsException.class);
+
+        final ByteArrayBuffer srcBytes = new ByteArrayBuffer(32);
+        srcBytes.append(new byte[] { 'a', 'b', 'c' }, 0, 3);
+        Assertions.assertThatThrownBy(() -> dstChars.append(srcBytes, 0, 5))
+                .isInstanceOf(IndexOutOfBoundsException.class);
+
+        final ByteArrayBuffer dstBytes = new ByteArrayBuffer(16);
+        Assertions.assertThatThrownBy(() -> dstBytes.append(srcChars, 0, 5))
+                .isInstanceOf(IndexOutOfBoundsException.class);
+    }
+
 }

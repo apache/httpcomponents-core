@@ -127,6 +127,9 @@ public final class CharArrayBuffer implements CharSequence, Serializable {
         if (b == null) {
             return;
         }
+        if (off < 0 || off > b.len || len < 0 || (off + len) < 0 || (off + len) > b.len) {
+            throw new IndexOutOfBoundsException("off: " + off + " len: " + len + " b.length: " + b.len);
+        }
         append(b.array, off, len);
     }
 
@@ -212,6 +215,10 @@ public final class CharArrayBuffer implements CharSequence, Serializable {
     public void append(final ByteArrayBuffer b, final int off, final int len) {
         if (b == null) {
             return;
+        }
+        final int blen = b.length();
+        if (off < 0 || off > blen || len < 0 || (off + len) < 0 || (off + len) > blen) {
+            throw new IndexOutOfBoundsException("off: " + off + " len: " + len + " b.length: " + blen);
         }
         append(b.array(), off, len);
     }
