@@ -286,10 +286,7 @@ public class TimeValue implements Comparable<TimeValue> {
             return true;
         }
         if (obj instanceof TimeValue) {
-            final TimeValue that = (TimeValue) obj;
-            final long thisDuration = this.convert(TimeUnit.NANOSECONDS);
-            final long thatDuration = that.convert(TimeUnit.NANOSECONDS);
-            return thisDuration == thatDuration;
+            return compareTo((TimeValue) obj) == 0;
         }
         return false;
     }
@@ -439,8 +436,23 @@ public class TimeValue implements Comparable<TimeValue> {
 
     @Override
     public int compareTo(final TimeValue other) {
-        final TimeUnit targetTimeUnit = min(other.getTimeUnit());
-        return Long.compare(convert(targetTimeUnit), other.convert(targetTimeUnit));
+        final int thisScale = scale();
+        final int otherScale = other.scale();
+        if (thisScale == otherScale) {
+            return Long.compare(duration, other.duration);
+        }
+        if (thisScale > otherScale) {
+            return compareCoarseToFine(duration, other.duration, other.timeUnit.convert(1L, timeUnit));
+        }
+        return -compareCoarseToFine(other.duration, duration, timeUnit.convert(1L, other.timeUnit));
+    }
+
+    private static int compareCoarseToFine(final long coarse, final long fine, final long factor) {
+        final long quotient = fine / factor;
+        if (coarse != quotient) {
+            return Long.compare(coarse, quotient);
+        }
+        return Long.compare(0L, fine % factor);
     }
 
     @Override
