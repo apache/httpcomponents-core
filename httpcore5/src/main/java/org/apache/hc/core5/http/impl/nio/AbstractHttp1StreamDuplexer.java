@@ -50,6 +50,7 @@ import org.apache.hc.core5.http.HttpConnection;
 import org.apache.hc.core5.http.HttpException;
 import org.apache.hc.core5.http.HttpMessage;
 import org.apache.hc.core5.http.Message;
+import org.apache.hc.core5.http.ProtocolException;
 import org.apache.hc.core5.http.ProtocolVersion;
 import org.apache.hc.core5.http.config.CharCodingConfig;
 import org.apache.hc.core5.http.config.Http1Config;
@@ -226,6 +227,11 @@ abstract class AbstractHttp1StreamDuplexer<IncomingMessage extends HttpMessage, 
 
     abstract boolean inputIdle();
 
+    /**
+     * Tests whether the opposite endpoint is expected to send a message.
+     */
+    abstract boolean isInputExpected();
+
     abstract boolean outputIdle();
 
     abstract boolean handleTimeout();
@@ -269,6 +275,10 @@ abstract class AbstractHttp1StreamDuplexer<IncomingMessage extends HttpMessage, 
         return messageHead;
     }
 
+    boolean hasBufferedInput() {
+        return inbuf.hasData();
+    }
+
     public final void onInput(final ByteBuffer src) throws HttpException, IOException {
         if (src != null) {
             final int n = src.remaining();
@@ -291,6 +301,10 @@ abstract class AbstractHttp1StreamDuplexer<IncomingMessage extends HttpMessage, 
                     inTransportMetrics.incrementBytesTransferred(bytesRead);
                 }
                 endOfStream = bytesRead == -1;
+
+                if (inbuf.hasData() && !isInputExpected()) {
+                    throw new ProtocolException("Unexpected data received");
+                }
 
                 final IncomingMessage messageHead = parseMessageHead(endOfStream);
                 if (messageHead != null) {

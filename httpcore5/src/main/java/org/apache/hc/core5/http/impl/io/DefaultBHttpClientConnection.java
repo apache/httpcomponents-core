@@ -298,9 +298,14 @@ public class DefaultBHttpClientConnection extends BHttpConnectionBase
     }
 
 
+    /**
+     * Checks whether this connection is in a consistent state. A connection with input that does not
+     * belong to the last response is not consistent: the input would be taken for the response
+     * to the next request.
+     */
     @Override
     public boolean isConsistent() {
-        return this.consistent;
+        return this.consistent && !this.inBuffer.hasBufferedData();
     }
 
     @Override

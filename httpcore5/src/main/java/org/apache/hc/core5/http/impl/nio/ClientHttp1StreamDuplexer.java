@@ -302,6 +302,21 @@ public class ClientHttp1StreamDuplexer extends AbstractHttp1StreamDuplexer<HttpR
     }
 
     @Override
+    boolean isInputExpected() {
+        return !inputIdle();
+    }
+
+    /**
+     * Prevents re-use of the connection if the current response is the last one expected
+     * but there is more input.
+     */
+    private void checkResponseEnd() {
+        if (pipeline.isEmpty() && hasBufferedInput()) {
+            incoming.disableKeepAlive();
+        }
+    }
+
+    @Override
     boolean outputIdle() {
         return outgoing == null;
     }
@@ -355,6 +370,9 @@ public class ClientHttp1StreamDuplexer extends AbstractHttp1StreamDuplexer<HttpR
             streamListener.onResponseHead(this, response);
         }
         Asserts.notNull(incoming, "Response stream handler");
+        if (entityDetails == null && response.getCode() >= HttpStatus.SC_SUCCESS) {
+            checkResponseEnd();
+        }
         incoming.consumeHeader(response, entityDetails);
     }
 
@@ -373,6 +391,7 @@ public class ClientHttp1StreamDuplexer extends AbstractHttp1StreamDuplexer<HttpR
     @Override
     void dataEnd(final List<? extends Header> trailers) throws HttpException, IOException {
         Asserts.notNull(incoming, "Response stream handler");
+        checkResponseEnd();
         incoming.dataEnd(trailers);
     }
 
