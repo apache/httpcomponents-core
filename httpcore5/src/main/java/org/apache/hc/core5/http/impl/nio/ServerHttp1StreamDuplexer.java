@@ -306,6 +306,11 @@ public class ServerHttp1StreamDuplexer extends AbstractHttp1StreamDuplexer<HttpR
     }
 
     @Override
+    boolean isInputExpected() {
+        return true;
+    }
+
+    @Override
     boolean outputIdle() {
         return outgoing == null && pipeline.isEmpty();
     }

@@ -135,6 +135,10 @@ class ClientHttp1StreamHandler implements ResourceHolder {
         return requestState.get() == MessageState.COMPLETE && responseState.get() == MessageState.COMPLETE;
     }
 
+    void disableKeepAlive() {
+        keepAlive = false;
+    }
+
     String getRequestMethod() {
         return committedRequest != null ? committedRequest.getMethod() : null;
     }

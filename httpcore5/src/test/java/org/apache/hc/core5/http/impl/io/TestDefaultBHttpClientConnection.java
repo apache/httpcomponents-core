@@ -45,6 +45,7 @@ import org.apache.hc.core5.http.NotImplementedException;
 import org.apache.hc.core5.http.config.Http1Config;
 import org.apache.hc.core5.http.impl.DefaultContentLengthStrategy;
 import org.apache.hc.core5.http.io.entity.ByteArrayEntity;
+import org.apache.hc.core5.http.io.entity.EntityUtils;
 import org.apache.hc.core5.http.io.entity.StringEntity;
 import org.apache.hc.core5.http.message.BasicClassicHttpRequest;
 import org.assertj.core.api.Assertions;
@@ -491,6 +492,43 @@ class TestDefaultBHttpClientConnection {
         final String s = new String(outStream.toByteArray(), StandardCharsets.US_ASCII);
         Assertions.assertThat(s).isEqualTo("POST /stuff HTTP/1.1\r\nUser-Agent: test\r\nContent-Length: " +
                 "3000\r\n\r\n");
+        Assertions.assertThat(conn.isConsistent()).isFalse();
+    }
+
+    private void receiveResponse(final String s) throws Exception {
+        final ByteArrayInputStream inStream = new ByteArrayInputStream(s.getBytes(StandardCharsets.US_ASCII));
+        Mockito.when(socket.getInputStream()).thenReturn(inStream);
+        conn.bind(socket);
+        final ClassicHttpResponse response = conn.receiveResponseHeader();
+        conn.receiveResponseEntity(response);
+        EntityUtils.consume(response.getEntity());
+    }
+
+    @Test
+    void testConsistentAfterResponse() throws Exception {
+        receiveResponse("HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\n123");
+
+        Assertions.assertThat(conn.isConsistent()).isTrue();
+    }
+
+    @Test
+    void testNotConsistentWithDataAfterResponse() throws Exception {
+        receiveResponse("HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\n123" +
+                "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\n456");
+
+        Assertions.assertThat(conn.isConsistent()).isFalse();
+    }
+
+    @Test
+    void testNotConsistentWithDataReadByStaleCheck() throws Exception {
+        receiveResponse("HTTP/1.1 204 No Content\r\n\r\n");
+        Assertions.assertThat(conn.isConsistent()).isTrue();
+
+        final Socket idle = Mockito.mock(Socket.class);
+        Mockito.when(idle.getInputStream()).thenReturn(new ByteArrayInputStream(new byte[]{'H'}));
+        conn.bind(idle);
+
+        Assertions.assertThat(conn.isStale()).isFalse();
         Assertions.assertThat(conn.isConsistent()).isFalse();
     }
 
