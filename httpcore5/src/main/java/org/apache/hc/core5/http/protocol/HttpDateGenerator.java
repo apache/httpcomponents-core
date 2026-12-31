@@ -31,6 +31,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
+import java.util.Locale;
 import java.util.TimeZone;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -78,7 +79,7 @@ public class HttpDateGenerator {
                 .parseLenient()
                 .parseCaseInsensitive()
                 .appendPattern(pattern)
-                .toFormatter();
+                .toFormatter(Locale.ENGLISH);
         this.zoneId = zoneId;
         this.lock = new ReentrantLock();
     }
