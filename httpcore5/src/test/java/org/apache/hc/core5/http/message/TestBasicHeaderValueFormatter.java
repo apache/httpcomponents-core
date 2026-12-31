@@ -56,6 +56,7 @@ class TestBasicHeaderValueFormatter {
         final NameValuePair param5 = new BasicNameValuePair("param", "back slash (\\) must be escaped too");
         final NameValuePair param6 = new BasicNameValuePair("param", "values with\tblanks must always be quoted");
         final NameValuePair param7 = new BasicNameValuePair("param", null);
+        final NameValuePair param8 = new BasicNameValuePair("param", "");
 
         final CharArrayBuffer buf = new CharArrayBuffer(64);
 
@@ -80,6 +81,9 @@ class TestBasicHeaderValueFormatter {
         buf.clear();
         this.formatter.formatNameValuePair(buf, param7, false);
         Assertions.assertThat(buf.toString()).isEqualTo("param");
+        buf.clear();
+        this.formatter.formatNameValuePair(buf, param8, false);
+        Assertions.assertThat(buf.toString()).isEqualTo("param=\"\"");
 
         buf.clear();
         this.formatter.formatNameValuePair(buf, param1, true);
@@ -102,6 +106,9 @@ class TestBasicHeaderValueFormatter {
         buf.clear();
         this.formatter.formatNameValuePair(buf, param7, true);
         Assertions.assertThat(buf.toString()).isEqualTo("param");
+        buf.clear();
+        this.formatter.formatNameValuePair(buf, param8, true);
+        Assertions.assertThat(buf.toString()).isEqualTo("param=\"\"");
     }
 
     @Test
@@ -134,6 +141,16 @@ class TestBasicHeaderValueFormatter {
 
         this.formatter.formatHeaderElement(buf, element, false);
         Assertions.assertThat(buf.toString()).isEqualTo("name=value; param=regular_stuff; param=\"this\\\\that\"; param=\"this,that\"; param");
+    }
+
+    @Test
+    void testHeaderElementWithEmptyFilename() {
+        final NameValuePair[] params = new NameValuePair[] {new BasicNameValuePair("filename", "")};
+        final HeaderElement element = new BasicHeaderElement("form-data", null, params);
+        final CharArrayBuffer buf = new CharArrayBuffer(64);
+
+        this.formatter.formatHeaderElement(buf, element, false);
+        Assertions.assertThat(buf.toString()).isEqualTo("form-data; filename=\"\"");
     }
 
     @Test

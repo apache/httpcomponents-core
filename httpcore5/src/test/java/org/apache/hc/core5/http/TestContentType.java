@@ -130,6 +130,18 @@ class TestContentType {
     }
 
     @Test
+    void testParseEmptyParameterValue() throws Exception {
+        final String value = "text/plain; p=\"\"";
+        Assertions.assertThat(ContentType.parse(value).toString()).isEqualTo(value);
+    }
+
+    @Test
+    void testParseEmptyParameterValueBeforeCharset() throws Exception {
+        final String value = "text/plain; p=\"\"; charset=UTF-8";
+        Assertions.assertThat(ContentType.parse(value).toString()).isEqualTo(value);
+    }
+
+    @Test
     void testParseEmptyCharset() throws Exception {
         final ContentType contentType = ContentType.parse("text/plain; charset=\" \"");
         Assertions.assertThat(contentType.getMimeType()).isEqualTo("text/plain");
