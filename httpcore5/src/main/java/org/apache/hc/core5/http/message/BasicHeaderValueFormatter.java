@@ -111,7 +111,7 @@ public class BasicHeaderValueFormatter implements HeaderValueFormatter {
         final String value = nvp.getValue();
         if (value != null) {
             buffer.append('=');
-            formatValue(buffer, value, quote);
+            formatValue(buffer, value, quote || value.isEmpty());
         }
     }
 
