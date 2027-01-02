@@ -255,7 +255,7 @@ public final class DefaultH2RequestConverter implements H2MessageConverter<HttpR
             if (!FieldValidationSupport.isValueValid(value)) {
                 throw new ProtocolException("Header value is invalid");
             }
-            headers.add(new BasicHeader(TextUtils.toLowerCase(name), value));
+            headers.add(new BasicHeader(TextUtils.toLowerCase(name), value, header.isSensitive()));
         }
 
         return headers;

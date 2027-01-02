@@ -27,6 +27,8 @@
 
 package org.apache.hc.core5.http2.impl;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 
@@ -37,7 +39,10 @@ import org.apache.hc.core5.http.HttpRequest;
 import org.apache.hc.core5.http.ProtocolException;
 import org.apache.hc.core5.http.message.BasicHeader;
 import org.apache.hc.core5.http.message.BasicHttpRequest;
+import org.apache.hc.core5.http2.hpack.HPackDecoder;
+import org.apache.hc.core5.http2.hpack.HPackEncoder;
 import org.apache.hc.core5.net.URIAuthority;
+import org.apache.hc.core5.util.ByteArrayBuffer;
 import org.assertj.core.api.Assertions;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
@@ -341,6 +346,48 @@ class TestDefaultH2RequestConverter {
         final Header header5 = headers.get(4);
         Assertions.assertThat(header5.getName()).isEqualTo("custom123");
         Assertions.assertThat(header5.getValue()).isEqualTo("Value");
+    }
+
+    @Test
+    void testConvertFromMessageSensitiveHeader() throws Exception {
+        final HttpRequest request = new BasicHttpRequest("GET", new HttpHost("host"), "/");
+        request.addHeader(new BasicHeader("Authorization", "secret", true));
+        request.addHeader(new BasicHeader("Custom123", "value"));
+
+        final DefaultH2RequestConverter converter = new DefaultH2RequestConverter();
+        final List<Header> headers = converter.convert(request);
+
+        Assertions.assertThat(headers.size()).isEqualTo(6);
+        final Header header1 = headers.get(4);
+        Assertions.assertThat(header1.getName()).isEqualTo("authorization");
+        Assertions.assertThat(header1.getValue()).isEqualTo("secret");
+        Assertions.assertThat(header1.isSensitive()).isTrue();
+        final Header header2 = headers.get(5);
+        Assertions.assertThat(header2.getName()).isEqualTo("custom123");
+        Assertions.assertThat(header2.isSensitive()).isFalse();
+    }
+
+    @Test
+    void testSensitiveHeaderNeverIndexed() throws Exception {
+        final HttpRequest request = new BasicHttpRequest("GET", new HttpHost("host"), "/");
+        request.addHeader(new BasicHeader("Authorization", "secret", true));
+
+        final DefaultH2RequestConverter converter = new DefaultH2RequestConverter();
+        final HPackEncoder encoder = new HPackEncoder(4096, StandardCharsets.US_ASCII);
+        final HPackDecoder decoder = new HPackDecoder(4096, StandardCharsets.US_ASCII);
+
+        // An indexed header would be sent as a reference to the dynamic table the second time
+        for (int i = 0; i < 2; i++) {
+            final ByteArrayBuffer buf = new ByteArrayBuffer(128);
+            encoder.encodeHeaders(buf, converter.convert(request), false);
+            Assertions.assertThat(new String(buf.array(), 0, buf.length(), StandardCharsets.ISO_8859_1)).contains("secret");
+
+            final HttpRequest received = converter.convert(
+                    decoder.decodeHeaders(ByteBuffer.wrap(buf.array(), 0, buf.length())));
+            final Header header = received.getHeader("authorization");
+            Assertions.assertThat(header.getValue()).isEqualTo("secret");
+            Assertions.assertThat(header.isSensitive()).isTrue();
+        }
     }
 
     @Test

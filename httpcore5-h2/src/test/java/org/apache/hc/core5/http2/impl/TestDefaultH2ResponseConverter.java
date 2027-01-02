@@ -147,6 +147,25 @@ class TestDefaultH2ResponseConverter {
     }
 
     @Test
+    void testConvertFromMessageSensitiveHeader() throws Exception {
+        final HttpResponse response = new BasicHttpResponse(200);
+        response.addHeader(new BasicHeader("Set-Cookie", "a=b", true));
+        response.addHeader(new BasicHeader("Custom123", "value"));
+
+        final DefaultH2ResponseConverter converter = new DefaultH2ResponseConverter();
+        final List<Header> headers = converter.convert(response);
+
+        Assertions.assertThat(headers.size()).isEqualTo(3);
+        final Header header1 = headers.get(1);
+        Assertions.assertThat(header1.getName()).isEqualTo("set-cookie");
+        Assertions.assertThat(header1.getValue()).isEqualTo("a=b");
+        Assertions.assertThat(header1.isSensitive()).isTrue();
+        final Header header2 = headers.get(2);
+        Assertions.assertThat(header2.getName()).isEqualTo("custom123");
+        Assertions.assertThat(header2.isSensitive()).isFalse();
+    }
+
+    @Test
     void testConvertFromMessageInvalidStatus() {
         final HttpResponse response = new BasicHttpResponse(99);
         response.addHeader("Custom123", "Value");
@@ -187,6 +206,22 @@ class TestDefaultH2ResponseConverter {
         Assertions.assertThat(allHeaders[0].getValue()).isEqualTo("http://www.example.com/");
         Assertions.assertThat(allHeaders[1].getName()).isEqualTo("cookie");
         Assertions.assertThat(allHeaders[1].getValue()).isEqualTo("a=b; c=d; e=f");
+        Assertions.assertThat(allHeaders[1].isSensitive()).isFalse();
+    }
+
+    @Test
+    void testConvertFromFieldsMultipleCookiesSensitive() throws Exception {
+        final List<Header> headers = Arrays.asList(
+                new BasicHeader(":status", "200"),
+                new BasicHeader("cookie", "a=b"),
+                new BasicHeader("cookie", "c=d", true),
+                new BasicHeader("cookie", "e=f"));
+
+        final DefaultH2ResponseConverter converter = new DefaultH2ResponseConverter();
+        final HttpResponse response = converter.convert(headers);
+        final Header cookie = response.getHeader("cookie");
+        Assertions.assertThat(cookie.getValue()).isEqualTo("a=b; c=d; e=f");
+        Assertions.assertThat(cookie.isSensitive()).isTrue();
     }
 
     @Test
