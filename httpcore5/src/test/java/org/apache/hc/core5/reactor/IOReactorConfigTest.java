@@ -54,6 +54,7 @@ class IOReactorConfigTest {
                 .setSocksProxyAddress(new InetSocketAddress(8888))
                 .setSocksProxyUsername("socksProxyUsername")
                 .setSocksProxyPassword("socksProxyPassword")
+                .setWriteChunkSize(32 * 1024)
                 .build();
 
         Assertions.assertThat(reactorConfig.getSelectInterval()).isEqualTo(TimeValue.ofMilliseconds(500));
@@ -73,5 +74,9 @@ class IOReactorConfigTest {
         Assertions.assertThat(reactorConfig.getSocksProxyAddress()).isEqualTo(new InetSocketAddress(8888));
         Assertions.assertThat(reactorConfig.getSocksProxyUsername()).isEqualTo("socksProxyUsername");
         Assertions.assertThat(reactorConfig.getSocksProxyPassword()).isEqualTo("socksProxyPassword");
+        Assertions.assertThat(reactorConfig.getWriteChunkSize()).isEqualTo(32 * 1024);
+
+        final IOReactorConfig copy = IOReactorConfig.copy(reactorConfig).build();
+        Assertions.assertThat(copy.getWriteChunkSize()).isEqualTo(32 * 1024);
     }
 }

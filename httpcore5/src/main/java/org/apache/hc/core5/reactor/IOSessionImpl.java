@@ -52,16 +52,6 @@ class IOSessionImpl implements IOSession {
     /** Counts instances created. */
     private final static AtomicLong COUNT = new AtomicLong(0);
 
-    /**
-     * The default buffer size for chunked writes of heap data.
-     * When a heap buffer is written through a socket channel,
-     * the JDK copies its content through a temporary direct buffer of the same size, which is cached per I/O dispatch thread.
-     * Bounding the size of individual write operations also bounds the amount of native memory
-     * that can be consumed by such temporary buffers.
-     * The value is the same as the internal buffer size used by the JDK's built-in HTTP client.
-     */
-    private static final int DEFAULT_BUFSIZE = 16 * 1024;
-
     private final SelectionKey key;
     private final SocketChannel channel;
     private final Deque<Command> commandQueue;
@@ -71,6 +61,7 @@ class IOSessionImpl implements IOSession {
     private final Callback<IOSession> sessionClosedCallback;
     private final AtomicReference<IOSession.Status> status;
     private final long initiationTime;
+    private final int writeChunkSize;
 
     private volatile Timeout socketTimeout;
     private volatile long lastReadTime;
@@ -79,10 +70,16 @@ class IOSessionImpl implements IOSession {
 
     public IOSessionImpl(final String type, final SelectionKey key, final SocketChannel socketChannel,
                          final Callback<IOSession> sessionClosedCallback) {
+        this(type, key, socketChannel, sessionClosedCallback, IOReactorConfig.DEFAULT.getWriteChunkSize());
+    }
+
+    public IOSessionImpl(final String type, final SelectionKey key, final SocketChannel socketChannel,
+                         final Callback<IOSession> sessionClosedCallback, final int writeChunkSize) {
         super();
         this.key = Args.notNull(key, "Selection key");
         this.channel = Args.notNull(socketChannel, "Socket channel");
         this.sessionClosedCallback = sessionClosedCallback;
+        this.writeChunkSize = Args.positive(writeChunkSize, "Write chunk size");
         this.commandQueue = new ConcurrentLinkedDeque<>();
         this.lock = new ReentrantLock();
         this.socketTimeout = Timeout.INFINITE;
@@ -237,13 +234,13 @@ class IOSessionImpl implements IOSession {
 
     @Override
     public int write(final ByteBuffer src) throws IOException {
-        if (src.isDirect() || src.remaining() <= DEFAULT_BUFSIZE) {
+        if (src.isDirect() || src.remaining() <= this.writeChunkSize) {
             return this.channel.write(src);
         }
         final int limit = src.limit();
         int totalBytesWritten = 0;
         do {
-            src.limit(src.position() + Math.min(DEFAULT_BUFSIZE, src.remaining()));
+            src.limit(src.position() + Math.min(this.writeChunkSize, src.remaining()));
             final int bytesWritten;
             try {
                 bytesWritten = this.channel.write(src);
