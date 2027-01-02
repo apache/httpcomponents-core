@@ -230,4 +230,18 @@ public class Timeout extends TimeValue {
         return !isDisabled();
     }
 
+    /**
+     * Converts this timeout to milliseconds, bound to the range of {@code int}.
+     * <p>
+     * An enabled timeout shorter than one millisecond is converted to one millisecond, as zero would disable it.
+     * </p>
+     *
+     * @return this timeout in milliseconds, zero only if this timeout is disabled.
+     */
+    @Override
+    public int toMillisecondsIntBound() {
+        final int millis = super.toMillisecondsIntBound();
+        return millis == 0 && isEnabled() ? 1 : millis;
+    }
+
 }
