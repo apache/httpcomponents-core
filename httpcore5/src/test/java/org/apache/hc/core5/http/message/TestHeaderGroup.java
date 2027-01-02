@@ -162,6 +162,21 @@ class TestHeaderGroup {
     }
 
     @Test
+    void testCondensedHeaderSensitive() {
+        final HeaderGroup headergroup = new HeaderGroup();
+        final Header header1 = new BasicHeader("name", "value1");
+        final Header header2 = new BasicHeader("name", "value2", true);
+        final Header header3 = new BasicHeader("name", "value3");
+
+        headergroup.setHeaders(header1, header2, header3);
+        Assertions.assertThat(headergroup.getCondensedHeader("name").getValue()).isEqualTo("value1, value2, value3");
+        Assertions.assertThat(headergroup.getCondensedHeader("name").isSensitive()).isTrue();
+
+        headergroup.setHeaders(header1, header3);
+        Assertions.assertThat(headergroup.getCondensedHeader("name").isSensitive()).isFalse();
+    }
+
+    @Test
     void testEmptyListIterator() {
         final HeaderGroup headergroup = new HeaderGroup();
         final Iterator<Header> i = headergroup.headerIterator();

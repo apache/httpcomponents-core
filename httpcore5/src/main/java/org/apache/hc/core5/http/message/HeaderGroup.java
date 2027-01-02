@@ -172,7 +172,8 @@ public class HeaderGroup implements MessageHeaders, Serializable {
     /**
      * Gets a header representing all of the header values with the given name.
      * If more that one header with the given name exists the values will be
-     * combined with a ",".
+     * combined with a ",". The combined header is sensitive if any of
+     * the headers is.
      *
      * <p>Header name comparison is case insensitive.
      *
@@ -190,12 +191,14 @@ public class HeaderGroup implements MessageHeaders, Serializable {
         } else {
             final CharArrayBuffer valueBuffer = new CharArrayBuffer(128);
             valueBuffer.append(hdrs[0].getValue());
+            boolean sensitive = hdrs[0].isSensitive();
             for (int i = 1; i < hdrs.length; i++) {
                 valueBuffer.append(", ");
                 valueBuffer.append(hdrs[i].getValue());
+                sensitive |= hdrs[i].isSensitive();
             }
 
-            return new BasicHeader(TextUtils.toLowerCase(name), valueBuffer.toString());
+            return new BasicHeader(TextUtils.toLowerCase(name), valueBuffer.toString(), sensitive);
         }
     }
 

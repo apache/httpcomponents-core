@@ -106,15 +106,17 @@ public class DefaultH2ResponseConverter implements H2MessageConverter<HttpRespon
 
         if (cookieCount > 1) {
             final StringBuilder buf = new StringBuilder();
+            boolean sensitive = false;
             for (final Iterator<Header> it = response.headerIterator(HttpHeaders.COOKIE); it.hasNext(); ) {
                 if (buf.length() > 0) {
                     buf.append("; ");
                 }
                 final Header cookie = it.next();
                 buf.append(cookie.getValue());
+                sensitive |= cookie.isSensitive();
                 it.remove();
             }
-            response.setHeader(HttpHeaders.COOKIE.toLowerCase(Locale.ROOT), buf.toString());
+            response.setHeader(new BasicHeader(HttpHeaders.COOKIE.toLowerCase(Locale.ROOT), buf.toString(), sensitive));
         }
 
         return response;
@@ -139,7 +141,7 @@ public class DefaultH2ResponseConverter implements H2MessageConverter<HttpRespon
             if (!FieldValidationSupport.isValueValid(value)) {
                 throw new ProtocolException("Header value is invalid");
             }
-            headers.add(new BasicHeader(TextUtils.toLowerCase(name), value));
+            headers.add(new BasicHeader(TextUtils.toLowerCase(name), value, header.isSensitive()));
         }
         return headers;
     }
