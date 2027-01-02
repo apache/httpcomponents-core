@@ -35,6 +35,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -52,6 +53,7 @@ import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.UnsupportedMediaTypeException;
 import org.apache.hc.core5.http.impl.BasicEntityDetails;
 import org.apache.hc.core5.http.message.BasicHeader;
+import org.apache.hc.core5.http.nio.AsyncEntityConsumer;
 import org.apache.hc.core5.jackson3.JsonResultSink;
 import org.assertj.core.api.Assertions;
 import org.assertj.core.api.AssertionsForClassTypes;
@@ -648,6 +650,46 @@ public class JsonEntityConsumersTest {
             Assertions.assertThat(e.isString()).isTrue();
             Assertions.assertThat(e.asString()).isEqualTo("KaaaaaaaBoooooom");
         });
+    }
+
+    private static <T> CompletableFuture<T> consumeContent(
+            final AsyncEntityConsumer<T> entityConsumer, final String content) throws Exception {
+        final CompletableFuture<T> future = new CompletableFuture<>();
+        entityConsumer.streamStart(
+                new BasicEntityDetails(-1, ContentType.APPLICATION_JSON),
+                new CompletableFutureCallback<>(future));
+        entityConsumer.consume(ByteBuffer.wrap(content.getBytes(StandardCharsets.UTF_8)));
+        entityConsumer.streamEnd(null);
+        return future;
+    }
+
+    @Test
+    void testJsonObjectNoContent() throws Exception {
+        final ObjectMapper objectMapper = new ObjectMapper();
+
+        Assertions.assertThat(consumeContent(new JsonObjectEntityConsumer<>(objectMapper, RequestData.class), ""))
+                .isCompletedWithValue(null);
+    }
+
+    @Test
+    void testJsonObjectTopLevelScalar() throws Exception {
+        final ObjectMapper objectMapper = new ObjectMapper();
+
+        Assertions.assertThat(consumeContent(new JsonObjectEntityConsumer<>(objectMapper, String.class), "\"stuff\""))
+                .isCompletedWithValue("stuff");
+        Assertions.assertThat(consumeContent(new JsonObjectEntityConsumer<>(objectMapper, Integer.class), "42"))
+                .isCompletedWithValue(42);
+    }
+
+    @Test
+    void testJsonSequenceOfScalars() throws Exception {
+        final ObjectMapper objectMapper = new ObjectMapper();
+        final List<String> results = new ArrayList<>();
+
+        Assertions.assertThat(consumeContent(
+                new JsonSequenceEntityConsumer<>(objectMapper, String.class, results::add), "\"a\" \"b\""))
+                .isCompletedWithValue(2L);
+        Assertions.assertThat(results).containsExactly("a", "b");
     }
 
 }

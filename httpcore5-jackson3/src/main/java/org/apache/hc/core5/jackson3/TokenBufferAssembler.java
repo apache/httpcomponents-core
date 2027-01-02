@@ -71,18 +71,18 @@ public final class TokenBufferAssembler implements JsonTokenConsumer {
             case JsonTokenId.ID_END_OBJECT:
             case JsonTokenId.ID_END_ARRAY:
                 depth--;
-                if (depth == 0) {
-                    buffer.close();
-                    sink.accept(buffer);
-                    buffer = TokenBuffer.forGeneration();
-                }
                 break;
             case JsonTokenId.ID_NO_TOKEN:
                 if (!buffer.isClosed()) {
                     buffer.close();
                 }
                 sink.end();
-                break;
+                return;
+        }
+        if (depth == 0) {
+            buffer.close();
+            sink.accept(buffer);
+            buffer = TokenBuffer.forGeneration();
         }
     }
 
