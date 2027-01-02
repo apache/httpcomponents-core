@@ -34,7 +34,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import tools.jackson.core.TokenStreamFactory;
@@ -412,6 +414,45 @@ public class JsonResponseConsumersTest {
         Assertions.assertThat(completed.get()).isTrue();
         Assertions.assertThat(failed.get()).isFalse();
         Assertions.assertThat(cancelled.get()).isFalse();
+    }
+
+    @Test
+    void testErrorResponseWithoutContent() throws Exception {
+        final BasicHttpResponse response = BasicResponseBuilder.create(404).build();
+        final AsyncResponseConsumer<Message<HttpResponse, RequestData>> responseConsumer =
+                JsonResponseConsumers.create(objectMapper, RequestData.class);
+        final CompletableFuture<Message<HttpResponse, RequestData>> future = new CompletableFuture<>();
+
+        responseConsumer.consumeResponse(response, null, HttpCoreContext.create(), new CompletableFutureCallback<>(future));
+
+        Assertions.assertThat(future).isCompleted();
+        final Message<HttpResponse, RequestData> message = future.join();
+        Assertions.assertThat(message.head()).isSameAs(response);
+        Assertions.assertThat(message.body()).isNull();
+        Assertions.assertThat(message.error()).isNull();
+    }
+
+    @Test
+    void testSequenceErrorResponseWithoutContent() throws Exception {
+        final AtomicInteger errorCount = new AtomicInteger();
+        final AsyncResponseConsumer<Long> responseConsumer = JsonResponseConsumers.create(
+                objectMapper,
+                RequestData.class,
+                response -> {
+                },
+                error -> errorCount.incrementAndGet(),
+                requestData -> {
+                });
+        final CompletableFuture<Long> future = new CompletableFuture<>();
+
+        responseConsumer.consumeResponse(
+                BasicResponseBuilder.create(404).build(),
+                null,
+                HttpCoreContext.create(),
+                new CompletableFutureCallback<>(future));
+
+        Assertions.assertThat(future).isCompletedWithValue(null);
+        Assertions.assertThat(errorCount).hasValue(1);
     }
 
 }
