@@ -28,6 +28,7 @@
 package org.apache.hc.core5.http.nio.entity;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -36,8 +37,10 @@ import java.nio.file.StandardOpenOption;
 
 import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.Header;
+import org.apache.hc.core5.http.WritableByteChannelMock;
 import org.apache.hc.core5.http.message.BasicHeader;
 import org.apache.hc.core5.http.nio.AsyncEntityProducer;
+import org.apache.hc.core5.http.nio.BasicDataStreamChannel;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -75,4 +78,21 @@ class TestAsyncEntityProducers {
             producer.releaseResources();
         }
     }
+
+    @Test
+    void testTrailersPassedToChannel() throws IOException {
+        final Header header1 = new BasicHeader("Trailer1", "Value1");
+        final Header header2 = new BasicHeader("Trailer2", "Value2");
+        final AsyncEntityProducer producer = AsyncEntityProducers.create("stuff", ContentType.TEXT_PLAIN,
+                header1, header2);
+
+        final WritableByteChannelMock byteChannel = new WritableByteChannelMock(1024);
+        final BasicDataStreamChannel streamChannel = new BasicDataStreamChannel(byteChannel);
+        producer.produce(streamChannel);
+
+        Assertions.assertThat(byteChannel.isOpen()).isFalse();
+        Assertions.assertThat(byteChannel.dump(StandardCharsets.US_ASCII)).isEqualTo("stuff");
+        Assertions.assertThat(streamChannel.getTrailers()).containsExactly(header1, header2);
+    }
+
 }

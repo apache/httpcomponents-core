@@ -193,7 +193,7 @@ public final class AsyncEntityProducers {
 
                     @Override
                     public void endStream() throws IOException {
-                        channel.endStream();
+                        endStream(null);
                     }
 
                 });
