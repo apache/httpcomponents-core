@@ -177,4 +177,15 @@ class TestTimeout {
         Assertions.assertThat(Timeout.parse("0 MILLISECONDS")).isEqualTo(Timeout.ZERO_MILLISECONDS);
     }
 
+    @Test
+    void testToMillisecondsIntBoundNeverDisablesTimeout() {
+        Assertions.assertThat(Timeout.ofNanoseconds(1).toMillisecondsIntBound()).isEqualTo(1);
+        Assertions.assertThat(Timeout.ofMicroseconds(999).toMillisecondsIntBound()).isEqualTo(1);
+        Assertions.assertThat(Timeout.ofMicroseconds(1500).toMillisecondsIntBound()).isEqualTo(1);
+        Assertions.assertThat(Timeout.ofMilliseconds(2).toMillisecondsIntBound()).isEqualTo(2);
+        Assertions.assertThat(Timeout.ofDays(Long.MAX_VALUE).toMillisecondsIntBound()).isEqualTo(Integer.MAX_VALUE);
+        Assertions.assertThat(Timeout.ofMicroseconds(0).toMillisecondsIntBound()).isEqualTo(0);
+        Assertions.assertThat(Timeout.DISABLED.toMillisecondsIntBound()).isEqualTo(0);
+    }
+
 }
