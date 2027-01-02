@@ -60,6 +60,11 @@ abstract class AbstractJsonMessageConsumer<H extends HttpMessage, T> implements 
     protected <E> void handleContent(final AsyncEntityConsumer<E> entityConsumer,
                                      final EntityDetails entityDetails,
                                      final FutureCallback<E> resultCallback) throws HttpException, IOException {
+        if (entityDetails == null) {
+            resultCallback.completed(null);
+            return;
+        }
+
         entityConsumerRef.set(entityConsumer);
         entityConsumer.streamStart(entityDetails, resultCallback);
     }
