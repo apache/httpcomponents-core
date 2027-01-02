@@ -89,6 +89,11 @@ abstract class AbstractJsonEntityConsumer<T> implements AsyncEntityConsumer<T> {
     @Override
     public final void streamEnd(final List<? extends Header> trailers) throws HttpException, IOException {
         jsonTokenizer.streamEnd();
+        // No value has been produced if there was no content
+        final FutureCallback<T> resultCallback = resultCallbackRef.getAndSet(null);
+        if (resultCallback != null) {
+            resultCallback.completed(null);
+        }
     }
 
     @Override

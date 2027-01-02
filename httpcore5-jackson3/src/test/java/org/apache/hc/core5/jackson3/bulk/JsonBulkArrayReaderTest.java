@@ -30,6 +30,7 @@ import java.io.InputStream;
 import java.net.URI;
 import java.net.URL;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -122,6 +123,19 @@ public class JsonBulkArrayReaderTest {
         expectedObject3.setOrigin("xxx.xxx.xxx.xxx");
 
         Assertions.assertThat(jsonDataList.get(2)).usingRecursiveComparison().isEqualTo(expectedObject3);
+    }
+
+    @Test
+    void testReadArrayOfScalars() throws Exception {
+        final JsonBulkArrayReader bulkArrayReader = new JsonBulkArrayReader(new ObjectMapper());
+        final List<String> results = new ArrayList<>();
+
+        bulkArrayReader.initialize(new TypeReference<String>() {
+        }, results::add);
+        bulkArrayReader.consume(ByteBuffer.wrap("[\"a\", \"b\"]".getBytes(StandardCharsets.UTF_8)));
+        bulkArrayReader.streamEnd();
+
+        Assertions.assertThat(results).containsExactly("a", "b");
     }
 
 }
