@@ -162,6 +162,10 @@ public final class ByteArrayBuffer implements Serializable {
         if (b == null) {
             return;
         }
+        final int blen = b.length();
+        if (off < 0 || off > blen || len < 0 || (off + len) < 0 || (off + len) > blen) {
+            throw new IndexOutOfBoundsException("off: " + off + " len: " + len + " b.length: " + blen);
+        }
         append(b.array(), off, len);
     }
 
