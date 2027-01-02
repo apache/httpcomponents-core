@@ -48,8 +48,12 @@ import org.apache.hc.core5.http.io.HttpServerConnection;
 import org.apache.hc.core5.http.io.SocketConfig;
 import org.apache.hc.core5.io.Closer;
 import org.apache.hc.core5.util.ReflectionUtils;
+import org.apache.hc.core5.util.TimeValue;
 
 class RequestListener implements Runnable {
+
+    private static final TimeValue ACCEPT_BACK_OFF = TimeValue.ofMilliseconds(100);
+    private static final int MAX_ACCEPT_RETRIES = 50;
 
     private final SocketConfig socketConfig;
     private final ServerSocket serverSocket;
@@ -132,8 +136,22 @@ class RequestListener implements Runnable {
     @Override
     public void run() {
         try {
+            int retries = 0;
             while (!isTerminated() && !Thread.interrupted()) {
-                final Socket socket = this.serverSocket.accept();
+                final Socket socket;
+                try {
+                    socket = this.serverSocket.accept();
+                    retries = 0;
+                } catch (final IOException ex) {
+                    if (this.serverSocket.isClosed() || retries >= MAX_ACCEPT_RETRIES) {
+                        throw ex;
+                    }
+                    retries++;
+                    // Most likely out of file descriptors. An immediate retry would fail as well.
+                    this.exceptionListener.onError(ex);
+                    ACCEPT_BACK_OFF.sleep();
+                    continue;
+                }
                 try {
                     final HttpServerConnection conn = createConnection(socket);
                     final Worker worker = new Worker(this.httpService, conn, this.exceptionListener);
@@ -143,6 +161,8 @@ class RequestListener implements Runnable {
                     this.exceptionListener.onError(ex);
                 }
             }
+        } catch (final InterruptedException ex) {
+            Thread.currentThread().interrupt();
         } catch (final Exception ex) {
             this.exceptionListener.onError(ex);
         }
