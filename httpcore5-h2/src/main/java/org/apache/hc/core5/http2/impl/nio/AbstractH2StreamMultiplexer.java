@@ -145,6 +145,7 @@ abstract class AbstractH2StreamMultiplexer implements Identifiable, HttpConnecti
 
     private EndpointDetails endpointDetails;
     private boolean goAwayReceived;
+    private volatile H2PoolSessionSupport poolSessionSupport;
 
     private volatile boolean peerNoRfc7540Priorities;
 
@@ -211,6 +212,7 @@ abstract class AbstractH2StreamMultiplexer implements Identifiable, HttpConnecti
         this.httpProcessor = Args.notNull(httpProcessor, "HTTP processor");
         this.frameLimitController = Args.notNull(frameLimitController, "Frame limit controller");
         this.streams = new H2Streams(idGenerator, this.frameLimitController);
+        this.streams.setLocalStreamChangeCallback(this::fireCapacityAvailable);
         this.localConfig = h2Config != null ? h2Config : H2Config.DEFAULT;
         this.inputMetrics = new BasicH2TransportMetrics();
         this.outputMetrics = new BasicH2TransportMetrics();
@@ -703,6 +705,7 @@ abstract class AbstractH2StreamMultiplexer implements Identifiable, HttpConnecti
         }
         streams.shutdownAndReleaseAll();
         CommandSupport.cancelCommands(ioSession);
+        fireSessionClosed();
     }
 
     private void executeShutdown(final ShutdownCommand shutdownCommand) throws IOException {
@@ -1057,6 +1060,11 @@ abstract class AbstractH2StreamMultiplexer implements Identifiable, HttpConnecti
                     final RawFrame response = frameFactory.createSettingsAck();
                     commitFrame(response);
                     remoteSettingState = SettingsHandshake.ACKED;
+                    final H2PoolSessionSupport support = this.poolSessionSupport;
+                    if (support != null) {
+                        support.updatePeerSettings(remoteConfig.getMaxConcurrentStreams());
+                    }
+                    fireCapacityAvailable();
                 }
             }
             break;
@@ -1144,6 +1152,7 @@ abstract class AbstractH2StreamMultiplexer implements Identifiable, HttpConnecti
                     streams.shutdownAndReleaseAll();
                     connState = ConnectionHandshake.SHUTDOWN;
                 }
+                fireDraining();
             }
             ioSession.setEvent(SelectionKey.OP_WRITE);
             break;
@@ -1411,6 +1420,7 @@ abstract class AbstractH2StreamMultiplexer implements Identifiable, HttpConnecti
                 }
             }
         }
+        fireCapacityAvailable();
     }
     private void applyLocalSettings() throws H2ConnectionException {
         hPackDecoder.setMaxTableSize(localConfig.getHeaderTableSize());
@@ -1495,6 +1505,62 @@ abstract class AbstractH2StreamMultiplexer implements Identifiable, HttpConnecti
     @Override
     public SocketAddress getLocalAddress() {
         return ioSession.getLocalAddress();
+    }
+
+    int getActiveLocalStreams() {
+        return streams.getLocalCount();
+    }
+
+    int getPeerMaxConcurrentStreams() {
+        return remoteConfig.getMaxConcurrentStreams();
+    }
+
+    boolean isGoAwayReceived() {
+        return goAwayReceived;
+    }
+
+    boolean isShutdown() {
+        return connState.compareTo(ConnectionHandshake.GRACEFUL_SHUTDOWN) >= 0;
+    }
+
+    void setPoolSessionSupport(final H2PoolSessionSupport poolSessionSupport) {
+        this.poolSessionSupport = poolSessionSupport;
+        if (poolSessionSupport != null) {
+            poolSessionSupport.updateActiveLocalStreams(streams.getLocalCount());
+            if (remoteSettingState == SettingsHandshake.ACKED) {
+                poolSessionSupport.updatePeerSettings(remoteConfig.getMaxConcurrentStreams());
+            }
+            poolSessionSupport.updateGoAwayReceived(goAwayReceived);
+            poolSessionSupport.updateShutdown(
+                    connState.compareTo(ConnectionHandshake.GRACEFUL_SHUTDOWN) >= 0);
+        }
+    }
+
+    void fireCapacityAvailable() {
+        final H2PoolSessionSupport support = this.poolSessionSupport;
+        if (support != null) {
+            support.updateActiveLocalStreams(streams.getLocalCount());
+            support.updateShutdown(connState.compareTo(ConnectionHandshake.GRACEFUL_SHUTDOWN) >= 0);
+            support.fireCapacityAvailable();
+        }
+    }
+
+    void fireDraining() {
+        final H2PoolSessionSupport support = this.poolSessionSupport;
+        if (support != null) {
+            support.updateGoAwayReceived(true);
+            support.updateShutdown(connState.compareTo(ConnectionHandshake.GRACEFUL_SHUTDOWN) >= 0);
+            support.fireDraining();
+        }
+    }
+
+    void fireSessionClosed() {
+        final H2PoolSessionSupport support = this.poolSessionSupport;
+        if (support != null) {
+            support.updateActiveLocalStreams(0);
+            support.updateShutdown(true);
+            support.fireSessionClosed();
+        }
     }
 
     void appendState(final StringBuilder buf) {
