@@ -333,4 +333,26 @@ class TestTimeValue {
                 .isInstanceOf(NullPointerException.class);
     }
 
+    @Test
+    void testEqualsAndCompareToLargeValuesDoNotSaturate() {
+        final TimeValue days200k = TimeValue.ofDays(200_000L);
+        final TimeValue days300k = TimeValue.ofDays(300_000L);
+        final TimeValue maxNanos = TimeValue.ofNanoseconds(Long.MAX_VALUE);
+
+        Assertions.assertThat(days200k).isNotEqualTo(days300k);
+        Assertions.assertThat(days200k).isNotEqualTo(TimeValue.MAX_VALUE);
+        Assertions.assertThat(days200k.compareTo(days300k)).isNegative();
+        Assertions.assertThat(days200k.compareTo(maxNanos)).isPositive();
+        Assertions.assertThat(maxNanos.compareTo(days200k)).isNegative();
+        Assertions.assertThat(TimeValue.MAX_VALUE.compareTo(maxNanos)).isPositive();
+
+        final TimeValue negDays200k = TimeValue.ofDays(-200_000L);
+        final TimeValue negDays300k = TimeValue.ofDays(-300_000L);
+        Assertions.assertThat(negDays200k).isNotEqualTo(negDays300k);
+        Assertions.assertThat(negDays300k.compareTo(negDays200k)).isNegative();
+        Assertions.assertThat(TimeValue.ofSeconds(-1L).compareTo(TimeValue.ofMilliseconds(-1001L))).isPositive();
+        Assertions.assertThat(TimeValue.ofSeconds(0L).compareTo(TimeValue.ofMilliseconds(-1L))).isPositive();
+        Assertions.assertThat(TimeValue.ofSeconds(0L).compareTo(TimeValue.ofMilliseconds(1L))).isNegative();
+    }
+
 }
